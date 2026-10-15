@@ -1,0 +1,52 @@
+# ── Web Framework ─────────────────────────────────────────────────────────────
+fastapi==0.115.5
+uvicorn[standard]==0.32.1
+python-multipart==0.0.12
+
+# ── Config & Env ──────────────────────────────────────────────────────────────
+pydantic==2.11.7
+email-validator==2.2.0        # required by pydantic EmailStr
+pydantic-settings==2.6.1
+python-dotenv==1.0.1
+
+# ── Authentication (Keycloak JWT) ─────────────────────────────────────────────
+python-jose[cryptography]==3.3.0
+httpx==0.27.2
+
+# ── Firestore ─────────────────────────────────────────────────────────────────
+google-cloud-firestore==2.19.0
+google-auth==2.36.0
+
+# ── Gemini LLM ────────────────────────────────────────────────────────────────
+google-generativeai==0.8.3
+
+# ── Supabase Storage ──────────────────────────────────────────────────────────
+# supabase >= 2.18 is required for the new sb_secret_* / sb_publishable_* API keys
+supabase==2.31.0
+
+# ── Celery + Redis ────────────────────────────────────────────────────────────
+celery[redis]==5.4.0
+redis==5.2.0
+flower==2.0.1
+
+# ── Document generation ───────────────────────────────────────────────────────
+python-docx==1.1.2
+reportlab==4.2.5
+weasyprint==62.3
+# WeasyPrint 62 breaks with pydyf>=0.11 ("'super' object has no attribute 'transform'")
+pydyf==0.10.0
+jinja2==3.1.4
+openpyxl==3.1.5
+
+# ── Utils ─────────────────────────────────────────────────────────────────────
+python-slugify==8.0.4
+Pillow==11.0.0
+aiofiles==24.1.0
+uuid==1.30
+
+# ── Testing ───────────────────────────────────────────────────────────────────
+pytest==8.3.3
+pytest-asyncio==0.24.0
+anyio[trio]==4.6.2
+httpx==0.27.2
+openai>=1.40.0
