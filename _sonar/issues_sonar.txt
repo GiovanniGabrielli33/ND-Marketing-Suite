@@ -1,0 +1,9 @@
+﻿Hallazgos de SonarQube: 8 
+[BLOCKER] BUG | python:S930 | app/routers/analysis.py:33 | Remove this unexpected named argument 'language'.
+[MAJOR] CODE_SMELL | python:S8786 | app/routers/book_export.py:123 | Simplify this regular expression to reduce its runtime, as it has super-linear performance due to backtracking.
+[MAJOR] CODE_SMELL | python:S8786 | app/services/content_agents.py:209 | Simplify this regular expression to reduce its runtime, as it has super-linear performance due to backtracking.
+[MAJOR] BUG | python:S5850 | app/services/content_agents.py:209 | Group parts of the regex together to make the intended operator precedence explicit.
+[MAJOR] CODE_SMELL | python:S8786 | app/services/gemini_service.py:160 | Simplify this regular expression to reduce its runtime, as it has super-linear performance due to backtracking.
+[MAJOR] BUG | python:S5855 | app/services/gemini_service.py:218 | Remove or rework this redundant alternative.
+[MAJOR] CODE_SMELL | python:S8786 | app/services/gemini_service.py:218 | Simplify this regular expression to reduce its runtime, as it has super-linear performance due to backtracking.
+[MAJOR] CODE_SMELL | python:S8786 | app/workers/tasks/content_tasks.py:37 | Simplify this regular expression to reduce its runtime, as it has super-linear performance due to backtracking.
