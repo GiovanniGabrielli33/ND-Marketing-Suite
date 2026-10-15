@@ -1,0 +1,49 @@
+# Public demo gateway (served to the internet through ngrok).
+# One origin for everything:
+#   /api/*                     → FastAPI
+#   /realms/nd-marketing/*     → Keycloak (login pages of the app realm only)
+#   /resources/*               → Keycloak theme assets (CSS/JS of the login page)
+#   everything else            → the React build (SPA fallback to index.html)
+# NOT published: Keycloak admin console (/admin), master realm, /docs, Flower.
+{
+	admin off
+	auto_https off
+}
+
+:80 {
+	encode gzip
+
+	header {
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+		-Server
+	}
+
+	handle /api/* {
+		reverse_proxy api:8000
+	}
+
+	# ngrok terminates TLS; tell Keycloak the public scheme/host so the login
+	# pages, redirects and token issuer use https://<ngrok domain>.
+	@keycloak path /realms/nd-marketing/* /resources/*
+	handle @keycloak {
+		reverse_proxy keycloak:8080 {
+			header_up X-Forwarded-Proto https
+			header_up X-Forwarded-Host {host}
+			header_up X-Forwarded-Port 443
+		}
+	}
+
+	# Anything else under Keycloak's paths (admin console, master realm…) is
+	# refused instead of falling through to the SPA.
+	@blocked path /admin* /realms/* /js/* /health* /metrics*
+	handle @blocked {
+		respond "Not found" 404
+	}
+
+	handle {
+		root * /srv
+		try_files {path} /index.html
+		file_server
+	}
+}

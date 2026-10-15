@@ -1,0 +1,21 @@
+# Public demo build: React production bundle served by Caddy, which also
+# proxies the API and the Keycloak login pages (see Caddyfile.public).
+FROM node:20-alpine AS build
+WORKDIR /app
+COPY package.json package-lock.json* ./
+RUN npm install --no-audit --no-fund
+COPY . .
+# Same-origin URLs: the build works on whatever domain the gateway is reached at.
+ARG VITE_API_URL=/api/v1
+ARG VITE_KEYCLOAK_URL=/
+ARG VITE_KEYCLOAK_REALM=nd-marketing
+ARG VITE_KEYCLOAK_CLIENT_ID=nd-frontend
+ENV VITE_API_URL=$VITE_API_URL \
+    VITE_KEYCLOAK_URL=$VITE_KEYCLOAK_URL \
+    VITE_KEYCLOAK_REALM=$VITE_KEYCLOAK_REALM \
+    VITE_KEYCLOAK_CLIENT_ID=$VITE_KEYCLOAK_CLIENT_ID
+RUN npm run build
+
+FROM caddy:2.8.4-alpine
+COPY Caddyfile.public /etc/caddy/Caddyfile
+COPY --from=build /app/dist /srv

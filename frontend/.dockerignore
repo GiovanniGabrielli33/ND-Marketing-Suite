@@ -1,0 +1,5 @@
+# Never copy host-installed (Windows) dependencies or old builds into images.
+node_modules
+dist
+.env
+.env.*
