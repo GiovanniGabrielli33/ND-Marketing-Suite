@@ -1,6 +1,6 @@
 # NoonDalton AI Marketing Suite
 
-Full-stack AI-powered marketing content platform. Generates books, proposals, marketing assets, and social posts using Google Gemini — with a WYSIWYG editor, CRM-lite, analytics dashboard, and an AI chat assistant.
+Full-stack AI-powered marketing content platform. Generates books, proposals, marketing assets, and social posts using NVIDIA NIM (Nemotron) — with a WYSIWYG editor, CRM-lite, analytics dashboard, and an AI chat assistant.
 
 ---
 
@@ -11,7 +11,7 @@ Full-stack AI-powered marketing content platform. Generates books, proposals, ma
 | Backend API | Python 3.12 + FastAPI |
 | Database | Google Cloud Firestore |
 | Auth | Keycloak (JWT RS256 via JWKS) |
-| LLM | Google Gemini (configurable model) |
+| LLM | NVIDIA NIM · Nemotron 3 Super (OpenAI-compatible API) |
 | File Storage | Supabase Storage |
 | Async Jobs | Celery + Redis |
 | Frontend | React 18 + Vite + Tailwind CSS + Zustand |
@@ -44,7 +44,7 @@ ND-Marketing-Suite/
 │   │   ├── schemas/               # Pydantic request/response models
 │   │   ├── services/
 │   │   │   ├── firestore_service.py  # Async Firestore repos
-│   │   │   ├── gemini_service.py     # All LLM calls
+│   │   │   ├── gemini_service.py     # All LLM calls (NVIDIA NIM; legacy filename)
 │   │   │   └── storage_service.py   # Supabase Storage wrapper
 │   │   └── workers/
 │   │       ├── celery_app.py         # Celery config (3 queues)
@@ -93,7 +93,7 @@ ND-Marketing-Suite/
 - Node 20+
 - Python 3.12+
 - A Google Cloud project with Firestore enabled
-- Gemini API key
+- NVIDIA NIM API key (build.nvidia.com)
 - Supabase project (for storage)
 
 ### 1. Clone and configure environment
@@ -122,9 +122,9 @@ GOOGLE_CLOUD_PROJECT=your-project-id
 GOOGLE_APPLICATION_CREDENTIALS=/path/to/service-account.json
 FIRESTORE_DATABASE=(default)
 
-# Gemini
-GEMINI_API_KEY=your-gemini-api-key
-GEMINI_DEFAULT_MODEL=gemini-3.6-flash
+# LLM (NVIDIA NIM)
+NVIDIA_API_KEY=your-nvidia-api-key
+NVIDIA_DEFAULT_MODEL=nvidia/nemotron-3-super-120b-a12b
 
 # Supabase Storage
 SUPABASE_URL=https://your-project.supabase.co
@@ -197,7 +197,7 @@ Key endpoint groups:
 | `/api/v1/customers` | CRM-lite CRUD + CSV bulk import |
 | `/api/v1/assets` | One-pagers, whitepapers, social posts, infographics |
 | `/api/v1/templates` | Reusable prompt/content templates |
-| `/api/v1/chat` | AI conversational assistant (Gemini multi-turn) |
+| `/api/v1/chat` | AI conversational assistant (multi-turn, Nemotron) |
 | `/api/v1/reports` | KPI overview + per-book stats + Excel export |
 | `/api/v1/settings` | Org-level config (LLM model, CRM, social) |
 | `/api/v1/analysis` | SEO scoring, AI-detection, originality check |
@@ -273,15 +273,10 @@ assets/{assetId}
 settings/{userId}   ← keyed by user ID (one doc per org)
 ```
 
-### LLM (Gemini) model selection
+### LLM (NVIDIA NIM) model selection
 
-The default model is configurable via `GEMINI_DEFAULT_MODEL` env var or via the Settings UI. Supported values:
-- `gemini-3.6-flash` (default — fast)
-- `gemini-3.1-flash-lite` (low cost)
-- `gemini-3.1-pro-preview` (advanced reasoning)
-
-Model availability changes often; list the models your API key can use with
-`GET https://generativelanguage.googleapis.com/v1beta/models`.
+The LLM provider is NVIDIA NIM (OpenAI-compatible API). The model is configured with the `NVIDIA_DEFAULT_MODEL` env var; the default is `nvidia/nemotron-3-super-120b-a12b`.
+Sampling is controlled with `NVIDIA_MAX_TOKENS` and `NVIDIA_TEMPERATURE`. The project used Google Gemini until 2026-09-22; the module name `gemini_service.py` is kept for compatibility.
 
 ---
 
