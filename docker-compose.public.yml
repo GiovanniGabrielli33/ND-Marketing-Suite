@@ -1,0 +1,38 @@
+# ── Public demo through ngrok (free static domain) ────────────────────────────
+# Adds a gateway (React build + reverse proxy) and the ngrok agent on top of
+# docker-compose.yml. Secrets live in .env.public (git-ignored):
+#   PUBLIC_DOMAIN=<your-domain>.ngrok-free.dev
+#   NGROK_AUTHTOKEN=<token from dashboard.ngrok.com → Your Authtoken>
+#
+# Start : docker compose --env-file .env.public -f docker-compose.yml -f docker-compose.public.yml up -d --build
+# Stop  : docker compose --env-file .env.public -f docker-compose.yml -f docker-compose.public.yml stop gateway ngrok
+# Local development (localhost:5173) keeps working at the same time.
+
+services:
+  api:
+    environment:
+      - APP_DEBUG=false                                  # no /docs, no debug detail
+      - KEYCLOAK_PUBLIC_URLS=https://${PUBLIC_DOMAIN:?set PUBLIC_DOMAIN in .env.public}
+
+  keycloak:
+    environment:
+      - KC_PROXY=edge          # trust X-Forwarded-* from the gateway (TLS ends at ngrok)
+
+  gateway:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile.public
+    depends_on:
+      - api
+      - keycloak
+    restart: unless-stopped
+    # No published port: only reachable through ngrok (and from other containers).
+
+  ngrok:
+    image: ngrok/ngrok:latest
+    command: http --url=${PUBLIC_DOMAIN:?set PUBLIC_DOMAIN in .env.public} gateway:80 --log stdout
+    environment:
+      - NGROK_AUTHTOKEN=${NGROK_AUTHTOKEN:?set NGROK_AUTHTOKEN in .env.public}
+    depends_on:
+      - gateway
+    restart: unless-stopped
