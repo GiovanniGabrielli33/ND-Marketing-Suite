@@ -11,7 +11,7 @@ Full-stack AI-powered marketing content platform. Generates books, proposals, ma
 | Backend API | Python 3.12 + FastAPI |
 | Database | Google Cloud Firestore |
 | Auth | Keycloak (JWT RS256 via JWKS) |
-| LLM | NVIDIA NIM · Nemotron 3 Super (OpenAI-compatible API) |
+| LLM | NVIDIA NIM · Nemotron 3.5 Super VL (OpenAI-compatible API) |
 | File Storage | Supabase Storage |
 | Async Jobs | Celery + Redis |
 | Frontend | React 18 + Vite + Tailwind CSS + Zustand |
@@ -124,7 +124,7 @@ FIRESTORE_DATABASE=(default)
 
 # LLM (NVIDIA NIM)
 NVIDIA_API_KEY=your-nvidia-api-key
-NVIDIA_DEFAULT_MODEL=nvidia/nemotron-3-super-120b-a12b
+NVIDIA_DEFAULT_MODEL=nvidia/nemotron-3.5-super-vl-120b-a12b
 
 # Supabase Storage
 SUPABASE_URL=https://your-project.supabase.co
@@ -275,8 +275,10 @@ settings/{userId}   ← keyed by user ID (one doc per org)
 
 ### LLM (NVIDIA NIM) model selection
 
-The LLM provider is NVIDIA NIM (OpenAI-compatible API). The model is configured with the `NVIDIA_DEFAULT_MODEL` env var; the default is `nvidia/nemotron-3-super-120b-a12b`.
-Sampling is controlled with `NVIDIA_MAX_TOKENS` and `NVIDIA_TEMPERATURE`. The project used Google Gemini until 2026-09-22; the module name `gemini_service.py` is kept for compatibility.
+The LLM provider is NVIDIA NIM (OpenAI-compatible API). The model is configured with the `NVIDIA_DEFAULT_MODEL` env var; the default is `nvidia/nemotron-3.5-super-vl-120b-a12b`.
+Sampling is controlled with `NVIDIA_MAX_TOKENS` and `NVIDIA_TEMPERATURE`. `NVIDIA_ENABLE_THINKING` is only sent when set (`true` / `false`); leave it empty for models that reject it.
+
+NVIDIA rotates the models on its free hosted API. If every generation fails with `404 Function '…' Not found for account`, the model was retired: choose a current one at build.nvidia.com/models and update `NVIDIA_DEFAULT_MODEL` (then `docker compose up -d --force-recreate api worker`). On 2026-10-20 `nemotron-3-super-120b-a12b` was retired and replaced by `nemotron-3.5-super-vl-120b-a12b`; `deepseek-ai/deepseek-v4.1-flash` timed out and `nemotron-3.5-lightning-30b-a3b` is a fast fallback. The project used Google Gemini until 2026-09-22; the module name `gemini_service.py` is kept for compatibility.
 
 ---
 
