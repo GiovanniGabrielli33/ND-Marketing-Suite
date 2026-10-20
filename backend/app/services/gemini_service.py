@@ -75,6 +75,15 @@ SOCIAL_LIMITS = {
 }
 
 
+def _provider_extras() -> Optional[Dict[str, Any]]:
+    """NVIDIA-specific body fields. The reasoning switch is only sent when it is
+    configured: some hosted models reject it (Nemotron 3.5 Super VL → HTTP 500
+    with enable_thinking=false), others ignore it."""
+    if settings.nvidia_enable_thinking is None:
+        return None
+    return {"chat_template_kwargs": {"enable_thinking": settings.nvidia_enable_thinking}}
+
+
 async def _raw_completion(
     messages: List[Dict[str, str]],
     model_name: Optional[str] = None,
@@ -86,8 +95,7 @@ async def _raw_completion(
         temperature=settings.nvidia_temperature,
         top_p=settings.nvidia_top_p,
         max_tokens=settings.nvidia_max_tokens,
-        # NVIDIA-specific: toggles Nemotron's reasoning trace (on by default server-side).
-        extra_body={"chat_template_kwargs": {"enable_thinking": settings.nvidia_enable_thinking}},
+        extra_body=_provider_extras(),
     )
     choice = response.choices[0]
     if choice.finish_reason == "length":
