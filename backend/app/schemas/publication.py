@@ -79,7 +79,7 @@ class StoredSource(PublicationSource):
 
 class PublicationEvent(BaseModel):
     at:     datetime
-    action: str                       # created, updated, scheduled, unscheduled, published, failed
+    action: str                       # created, updated, adapted, scheduled, unscheduled, published
     note:   Optional[str] = None
 
 
@@ -153,6 +153,13 @@ class MarkPublished(BaseModel):
         return _aware(v)
 
 
+class AdaptRequest(BaseModel):
+    """Generate the channel-specific version of the content with AI."""
+    language:     str = Field("Español", min_length=2, max_length=40)   # name or code ("es")
+    tone:         str = Field("professional", max_length=40)
+    instructions: Optional[str] = Field(None, max_length=1000)
+
+
 class PublicationOut(FirestoreDocOut):
     id:             str
     userId:         str
@@ -171,6 +178,7 @@ class PublicationOut(FirestoreDocOut):
     campaignId:     Optional[str] = None
     campaignItemId: Optional[str] = None
     history:        List[PublicationEvent] = []
+    adaptJobId:     Optional[str] = None
     # Derived on read
     characterCount: int = 0
     characterLimit: Optional[int] = None

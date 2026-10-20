@@ -22,7 +22,7 @@ import html
 import json
 import re
 from dataclasses import dataclass, field
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional
 
 from app.services import gemini_service
 from app.services.text_utils import strip_code_fences
@@ -36,6 +36,14 @@ MAX_SOURCE_CHARS = 14_000          # book context sent to the model
 MAX_CHAPTER_EXCERPT = 2_500
 
 SOCIAL_PLATFORMS = ("linkedin", "twitter", "facebook", "instagram")
+
+LANG_CODES = {"es": "Español", "en": "English", "pt": "Português", "fr": "Français", "de": "Deutsch", "it": "Italiano"}
+
+
+def language_name(value: Optional[str]) -> str:
+    """Requests may send 'es' / 'en'; the agents want a language name."""
+    v = (value or "").strip()
+    return LANG_CODES.get(v.lower(), v) or "Español"
 
 
 @dataclass(frozen=True)

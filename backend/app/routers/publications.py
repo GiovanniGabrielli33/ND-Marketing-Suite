@@ -6,6 +6,7 @@
   PUT    /publications/{id}            partial update; scheduledAt schedules / unschedules
   DELETE /publications/{id}            delete (the source content is untouched)
   POST   /publications/{id}/publish    record it as published (manual export or integration)
+  POST   /publications/{id}/adapt      write the channel version with AI (async job)
 
 Datetimes are stored as UTC `datetime` (Firestore timestamps), so ordering by
 date works regardless of the client's timezone.
@@ -18,15 +19,18 @@ from typing import Any, Dict, List, Optional
 from fastapi import APIRouter, Depends, HTTPException, Query
 
 from app.dependencies.auth import CurrentUser, get_current_user
+from app.schemas.job import JobAccepted
 from app.schemas.publication import (
     CHANNEL_LIMITS, MAX_HISTORY,
-    MarkPublished, PublicationChannel, PublicationCreate, PublicationListResponse,
+    AdaptRequest, MarkPublished, PublicationChannel, PublicationCreate, PublicationListResponse,
     PublicationOut, PublicationSource, PublicationStatus, PublicationUpdate, SourceType,
     _check_content,
 )
+from app.services import channel_adapter, content_agents
 from app.services.firestore_service import (
-    assets_repo, books_repo, campaigns_repo, publications_repo,
+    assets_repo, books_repo, campaigns_repo, jobs_repo, now_utc, publications_repo,
 )
+from app.workers.tasks.publication_tasks import task_adapt_publication
 
 router = APIRouter(prefix="/publications", tags=["Publications"])
 
@@ -283,3 +287,72 @@ async def mark_published(
         "error":       None,
         "history":     _append(current.get("history"), _event("published", note)),
     }))
+
+
+# ── Adapt to the channel with AI ──────────────────────────────────────────────
+async def _source_text(publication: Dict[str, Any], user: CurrentUser) -> str:
+    """Rebuild the source context from the live content (it may have been edited)."""
+    src = publication.get("source") or {}
+    kind, ref_id = src.get("type"), src.get("refId")
+    if kind == SourceType.asset.value:
+        asset = _owned(await assets_repo.get(ref_id), user, "Asset")
+        return channel_adapter.asset_source(asset, publication["channel"])
+
+    book_id = src.get("bookId") or ref_id
+    book = _owned(await books_repo.get(book_id), user, "Book")
+    chapters = await books_repo.get_chapters(book_id)
+    if kind == SourceType.chapter.value:
+        chapter = next((c for c in chapters if c.get("id") == ref_id), None)
+        if not chapter:
+            raise HTTPException(status_code=404, detail="Chapter not found.")
+        return channel_adapter.chapter_source(book, chapter)
+    return channel_adapter.book_source(book, chapters)
+
+
+async def _active_adapt_job(publication: Dict[str, Any]) -> Optional[str]:
+    """Re-clicking "Generate" must not queue a second job for the same publication."""
+    job_id = publication.get("adaptJobId")
+    if not job_id:
+        return None
+    job = await jobs_repo.get(job_id)
+    if not job or job.get("status") not in ("pending", "processing"):
+        return None
+    last = _as_utc(job.get("updatedAt") or job.get("createdAt"))
+    if last and last < now_utc() - jobs_repo.ACTIVE_JOB_STALE_AFTER:
+        return None
+    return job_id
+
+
+@router.post("/{publication_id}/adapt", response_model=JobAccepted, status_code=202)
+async def adapt_publication(
+    publication_id: str,
+    body:           AdaptRequest,
+    user:           CurrentUser = Depends(get_current_user),
+):
+    publication = await _get_publication_for_user(publication_id, user)
+    if publication.get("status") == PublicationStatus.published.value:
+        raise HTTPException(status_code=409, detail="A published publication cannot be regenerated.")
+
+    running = await _active_adapt_job(publication)
+    if running:
+        return JobAccepted(job_id=running)
+
+    source = await _source_text(publication, user)
+    if not channel_adapter.has_enough_source(source):
+        raise HTTPException(
+            status_code=422,
+            detail="La fuente no tiene contenido suficiente para generar la publicación.",
+        )
+
+    options = {
+        "language":     content_agents.language_name(body.language),
+        "tone":         body.tone,
+        "instructions": (body.instructions or "").strip() or None,
+    }
+    job = await jobs_repo.create_job("publication_adapt", user.sub, {
+        "publicationId": publication_id,
+        "channel":       publication["channel"],
+    })
+    await publications_repo.update(publication_id, {"adaptJobId": job["id"]})
+    task_adapt_publication.delay(job["id"], publication_id, source, options)
+    return JobAccepted(job_id=job["id"])

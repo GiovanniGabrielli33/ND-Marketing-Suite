@@ -8,7 +8,7 @@ from __future__ import annotations
 import copy
 from datetime import datetime, timedelta, timezone
 from itertools import count
-from unittest.mock import AsyncMock, patch
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
@@ -271,3 +271,94 @@ async def test_delete(client, repo):
     assert (await client.delete(f"{API}/{body['id']}")).status_code == 204
     assert body["id"] not in repo.docs
     assert (await client.delete(f"{API}/{body['id']}")).status_code == 404
+
+
+# ── Adapt with AI (enqueue) ───────────────────────────────────────────────────
+RICH_CHAPTERS = [{"id": "ch-1", "orderIndex": 0, "title": "Por qué ahora",
+                  "content": "<p>" + "La IA permite priorizar cuentas B2B con datos reales. " * 12 + "</p>"}]
+
+
+@pytest.fixture
+def adapt_env(repo):
+    jobs = FakeRepo(prefix="job")
+
+    async def create_job(job_type, user_id, metadata=None):
+        return await jobs.create({"type": job_type, "userId": user_id, "status": "pending",
+                                  "metadata": metadata or {}})
+
+    jobs.create_job = create_job
+    jobs.ACTIVE_JOB_STALE_AFTER = timedelta(minutes=20)
+    delay = MagicMock()
+    with (
+        patch("app.routers.publications.jobs_repo", jobs),
+        patch("app.routers.publications.books_repo.get_chapters", new_callable=AsyncMock, return_value=RICH_CHAPTERS),
+        patch("app.routers.publications.task_adapt_publication.delay", delay),
+    ):
+        yield jobs, delay
+
+
+@pytest.mark.asyncio
+async def test_adapt_enqueues_job_with_source_and_options(client, repo, adapt_env):
+    jobs, delay = adapt_env
+    body = await _create(client, channel="x", content="")
+    resp = await client.post(f"{API}/{body['id']}/adapt",
+                             json={"language": "en", "tone": "conversational", "instructions": "  Menciona el webinar  "})
+    assert resp.status_code == 202
+    job_id = resp.json()["job_id"]
+    assert jobs.docs[job_id]["type"] == "publication_adapt"
+    assert jobs.docs[job_id]["metadata"] == {"publicationId": body["id"], "channel": "x"}
+    assert repo.docs[body["id"]]["adaptJobId"] == job_id
+    args = delay.call_args.args
+    assert args[0] == job_id and args[1] == body["id"]
+    assert "Por qué ahora" in args[2]                                   # book context with chapters
+    assert args[3] == {"language": "English", "tone": "conversational", "instructions": "Menciona el webinar"}
+
+
+@pytest.mark.asyncio
+async def test_adapt_reuses_running_job(client, repo, adapt_env):
+    jobs, delay = adapt_env
+    body = await _create(client)
+    first = (await client.post(f"{API}/{body['id']}/adapt", json={})).json()["job_id"]
+    second = (await client.post(f"{API}/{body['id']}/adapt", json={})).json()["job_id"]
+    assert first == second and delay.call_count == 1
+
+    jobs.docs[first]["status"] = "completed"                            # finished → a new one is allowed
+    third = (await client.post(f"{API}/{body['id']}/adapt", json={})).json()["job_id"]
+    assert third != first and delay.call_count == 2
+
+
+@pytest.mark.asyncio
+async def test_adapt_ignores_stale_job(client, repo, adapt_env):
+    jobs, delay = adapt_env
+    body = await _create(client)
+    first = (await client.post(f"{API}/{body['id']}/adapt", json={})).json()["job_id"]
+    jobs.docs[first]["updatedAt"] = datetime.now(timezone.utc) - timedelta(hours=1)
+    second = (await client.post(f"{API}/{body['id']}/adapt", json={})).json()["job_id"]
+    assert second != first
+
+
+@pytest.mark.asyncio
+async def test_adapt_rejects_published_and_thin_source(client, repo, adapt_env):
+    body = await _create(client)
+    await client.post(f"{API}/{body['id']}/publish", json={})
+    assert (await client.post(f"{API}/{body['id']}/adapt", json={})).status_code == 409
+
+    other = await _create(client)
+    with patch("app.routers.publications.books_repo.get_chapters", new_callable=AsyncMock, return_value=[]):
+        resp = await client.post(f"{API}/{other['id']}/adapt", json={})
+    assert resp.status_code == 422
+
+
+@pytest.mark.asyncio
+async def test_adapt_when_source_was_deleted(client, repo, adapt_env):
+    body = await _create(client)
+    with patch("app.routers.publications.books_repo.get", new_callable=AsyncMock, return_value=None):
+        assert (await client.post(f"{API}/{body['id']}/adapt", json={})).status_code == 404
+
+
+@pytest.mark.asyncio
+async def test_adapt_from_chapter_uses_chapter_text(client, repo, adapt_env):
+    _, delay = adapt_env
+    body = await _create(client, source={"type": "chapter", "refId": "ch-1", "bookId": "book-1"})
+    assert (await client.post(f"{API}/{body['id']}/adapt", json={})).status_code == 202
+    assert "SOURCE CHAPTER: Por qué ahora" in delay.call_args.args[2]
