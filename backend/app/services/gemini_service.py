@@ -870,14 +870,19 @@ async def chat_response(
 # ─────────────────────────────────────────────────────────────────────────────
 # SEO Analysis
 # ─────────────────────────────────────────────────────────────────────────────
+_SEO_LANG_NAMES = {"es": "Spanish", "en": "English", "pt": "Portuguese", "fr": "French", "de": "German"}
+
+
 async def analyse_seo(
     content: str,
     title: str = "",
     keywords: Optional[List[str]] = None,
     model_name: Optional[str] = None,
+    language: str = "es",
 ) -> Dict[str, Any]:
-    """Return an SEO score and actionable recommendations."""
+    """Return an SEO score and actionable recommendations in ``language``."""
     kw_str = ", ".join(keywords) if keywords else "none provided"
+    lang_name = _SEO_LANG_NAMES.get(language.lower(), language)
 
     prompt = f"""You are an SEO expert. Analyse the following content and return a JSON object.
 
@@ -897,7 +902,7 @@ Return ONLY a JSON object with this exact structure:
     "metaQuality": <integer 0-100>
   }},
   "recommendations": [
-    "<actionable recommendation in Spanish>",
+    "<actionable recommendation in {lang_name}>",
     ...
   ]
 }}"""
