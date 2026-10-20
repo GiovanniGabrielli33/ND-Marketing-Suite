@@ -299,6 +299,10 @@ class CampaignsRepo(FirestoreRepo):
     collection = "campaigns"
 
 
+class PublicationsRepo(FirestoreRepo):
+    collection = "publications"
+
+
 class SettingsRepo(FirestoreRepo):
     collection = "settings"
 
@@ -315,4 +319,5 @@ customers_repo  = CustomersRepo()
 templates_repo  = TemplatesRepo()
 assets_repo     = AssetsRepo()
 campaigns_repo  = CampaignsRepo()
+publications_repo = PublicationsRepo()
 settings_repo   = SettingsRepo()
