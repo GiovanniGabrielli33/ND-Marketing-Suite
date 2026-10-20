@@ -21,6 +21,7 @@ from app.workers.celery_app import celery_app
 from app.services import gemini_service
 from app.services.firestore_service import books_repo, jobs_repo, proposals_repo
 from app.services.segments import segment_key, segment_label
+from app.services.text_utils import strip_lang_suffix as _strip_lang_suffix
 
 STYLE_PROMPTS = {
     "professional":   "Use a formal, authoritative, and polished tone.",
@@ -31,15 +32,6 @@ STYLE_PROMPTS = {
 }
 
 logger = logging.getLogger(__name__)
-
-
-# Trailing "[Language]" tags appended to translated chapter titles.
-_LANG_SUFFIX_RE = re.compile(r"(\s*\[[^\[\]]+\])+\s*$")
-
-
-def _strip_lang_suffix(title: str) -> str:
-    stripped = _LANG_SUFFIX_RE.sub("", title or "").strip()
-    return stripped or (title or "")
 
 
 def _run(coro):

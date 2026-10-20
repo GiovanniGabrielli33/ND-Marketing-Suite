@@ -38,6 +38,7 @@ from app.dependencies.auth import CurrentUser, get_current_user
 from app.services import gemini_service
 from app.services.brand_service import brand_context, load_brand
 from app.services.firestore_service import books_repo
+from app.services.text_utils import strip_lang_suffix
 
 logger = logging.getLogger(__name__)
 
@@ -120,7 +121,6 @@ def _version_label(chapters: List[dict], lb: dict) -> Optional[str]:
 
 
 # ── Localization of a translated version ─────────────────────────────────────
-_LANG_SUFFIX_RE = re.compile(r"\s*\[[^\]]+\]\s*$")
 _TAG_RE = re.compile(r"<[^>]+>")
 _MAX_PARALLEL_LLM = 4
 
@@ -160,7 +160,7 @@ async def _ensure_translated_titles(book_id: str, chapters: List[dict], lang: st
     sem = asyncio.Semaphore(_MAX_PARALLEL_LLM)
 
     async def fix(ch: dict) -> None:
-        base = _LANG_SUFFIX_RE.sub("", ch.get("title") or "").strip() or (ch.get("title") or "")
+        base = strip_lang_suffix(ch.get("title"))
         async with sem:
             try:
                 translated = (await gemini_service.translate_title(title=base, target_language=lang)).strip()

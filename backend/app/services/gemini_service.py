@@ -29,6 +29,7 @@ from openai import AsyncOpenAI
 
 from app.config import settings
 from app.services.segments import segment_brief
+from app.services.text_utils import is_placeholder_title, strip_code_fences
 from app.services.brand_service import (
     build_brand_instructions,
     build_fix_prompt,
@@ -155,9 +156,7 @@ _WRAPPER_TAGS_RE = re.compile(r"</?(html|head|body)[^>]*>", re.I)
 
 def clean_generated_html(text: str) -> str:
     """Strip code fences and document wrappers the model may add despite instructions."""
-    t = (text or "").strip()
-    t = re.sub(r"^```[a-zA-Z]*\s*", "", t)
-    t = re.sub(r"\s*```$", "", t)
+    t = strip_code_fences(text)
     t = re.sub(r"<head[^>]*>.*?</head>", "", t, flags=re.I | re.S)
     return _WRAPPER_TAGS_RE.sub("", t).strip()
 
@@ -215,12 +214,8 @@ Example format:
 # Full chapter content generation
 # ─────────────────────────────────────────────────────────────────────────────
 # "Capítulo 4", "Chapter 2", "" … — the default title of a chapter added by hand.
-_PLACEHOLDER_TITLE = re.compile(r"^\s*(cap[ií]tulo|capitulo|chapter|cap\.?|ch\.?)?\s*\d*\s*$", re.I)
-
-
-def is_placeholder_title(title: Optional[str]) -> bool:
-    """True when the title gives the model no subject to write about."""
-    return bool(_PLACEHOLDER_TITLE.match(title or ""))
+# is_placeholder_title (imported from text_utils) is re-exported here: callers
+# use gemini_service.is_placeholder_title to detect titles with no real subject.
 
 
 def split_leading_h1(html: str) -> tuple[Optional[str], str]:

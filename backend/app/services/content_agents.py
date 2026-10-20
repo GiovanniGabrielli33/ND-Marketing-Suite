@@ -25,6 +25,7 @@ from dataclasses import dataclass, field
 from typing import Any, Dict, List
 
 from app.services import gemini_service
+from app.services.text_utils import strip_code_fences
 
 # Types rendered as an HTML document (previewable + downloadable as PDF).
 DOCUMENT_TYPES = ("article", "newsletter", "one_pager", "whitepaper")
@@ -206,7 +207,6 @@ RULES:
     return [{"role": "system", "content": agent.role}, {"role": "user", "content": user}]
 
 
-_FENCE_RE = re.compile(r"^```[a-zA-Z]*\s*|\s*```$")
 _WRAPPER_RE = re.compile(r"</?(html|head|body)[^>]*>", re.I)
 _DANGEROUS_RE = re.compile(r"<(script|style|iframe|object|embed)[^>]*>.*?</\1>", re.I | re.S)
 _ON_ATTR_RE = re.compile(r"\son\w+\s*=\s*(\"[^\"]*\"|'[^']*'|[^\s>]+)", re.I)
@@ -214,7 +214,7 @@ _ON_ATTR_RE = re.compile(r"\son\w+\s*=\s*(\"[^\"]*\"|'[^']*'|[^\s>]+)", re.I)
 
 def clean_html(text: str) -> str:
     """Strip fences, document wrappers and anything executable."""
-    out = _FENCE_RE.sub("", (text or "").strip())
+    out = strip_code_fences(text)
     out = re.sub(r"<head[^>]*>.*?</head>", "", out, flags=re.I | re.S)
     out = _WRAPPER_RE.sub("", out)
     out = _DANGEROUS_RE.sub("", out)
@@ -322,8 +322,8 @@ TONE: {gemini_service.STYLE_PROMPTS.get(tone, tone)}
 PLATFORM RULES: max {meta['chars']} characters. {meta['note']}
 Start with a hook in the first line, deliver one concrete insight, end with a call to action.
 Output ONLY the post text: no labels, no quotes, no commentary."""
-        text = _FENCE_RE.sub("", (await gemini_service._chat_completion(
-            [{"role": "user", "content": prompt}])).strip()).strip()
+        text = strip_code_fences(await gemini_service._chat_completion(
+            [{"role": "user", "content": prompt}]))
         if len(text) > meta["chars"]:
             text = text[: meta["chars"] - 1].rstrip() + "…"
         posts.append({"platform": platform, "content": text, "characterCount": len(text)})
