@@ -1,27 +1,27 @@
-﻿SonarQube Community - nd-marketing-backend - 2026-10-14 21:55 
-ncloc = 4764
-coverage = 78.2
-line_coverage = 80.4
-branch_coverage = 67.4
-sqale_index = 100
-sqale_debt_ratio = 0.1
-code_smells = 5
-bugs = 3
+﻿SonarQube Community - nd-marketing-backend - 2026-10-20 16:53 
+ncloc = 4785
+coverage = 78.5
+line_coverage = 80.8
+branch_coverage = 67.7
+sqale_index = 0
+sqale_debt_ratio = 0.0
+code_smells = 0
+bugs = 0
 vulnerabilities = 0
 security_hotspots = 0
-complexity = 867
-cognitive_complexity = 743
+complexity = 871
+cognitive_complexity = 746
 duplicated_lines_density = 0.0
 software_quality_maintainability_remediation_effort = 0
 software_quality_maintainability_debt_ratio = 0.0
 software_quality_maintainability_issues = 0
 
-issues_total = 8
-severities:MAJOR = 7
-severities:BLOCKER = 1
+issues_total = 0
 severities:INFO = 0
 severities:MINOR = 0
+severities:MAJOR = 0
 severities:CRITICAL = 0
-types:CODE_SMELL = 5
-types:BUG = 3
+severities:BLOCKER = 0
+types:CODE_SMELL = 0
+types:BUG = 0
 types:VULNERABILITY = 0
