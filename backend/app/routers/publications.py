@@ -96,7 +96,7 @@ async def _resolve_source(source: PublicationSource, user: CurrentUser) -> Dict[
     if source.type == SourceType.book:
         book = _owned(await books_repo.get(source.refId), user, "Book")
         return {"type": "book", "refId": source.refId, "bookId": source.refId,
-                "title": book.get("title", "")}
+                "title": (book.get("title") or "").strip()}
 
     if source.type == SourceType.chapter:
         _owned(await books_repo.get(source.bookId), user, "Book")
@@ -105,11 +105,11 @@ async def _resolve_source(source: PublicationSource, user: CurrentUser) -> Dict[
         if not chapter:
             raise HTTPException(status_code=404, detail="Chapter not found.")
         return {"type": "chapter", "refId": source.refId, "bookId": source.bookId,
-                "title": chapter.get("title", "")}
+                "title": (chapter.get("title") or "").strip()}
 
     asset = _owned(await assets_repo.get(source.refId), user, "Asset")
     return {"type": "asset", "refId": source.refId, "bookId": asset.get("bookId"),
-            "title": asset.get("title", "")}
+            "title": (asset.get("title") or "").strip()}
 
 
 async def _check_campaign(campaign_id: str, item_id: Optional[str], user: CurrentUser) -> None:

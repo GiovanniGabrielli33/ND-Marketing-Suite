@@ -50,7 +50,7 @@ class FakeRepo:
 
 
 def _book(user=FAKE_USER_SUB):
-    return {"id": "book-1", "userId": user, "title": "Guía B2B de IA"}
+    return {"id": "book-1", "userId": user, "title": "Guía B2B de IA "}   # trailing space, as in real data
 
 
 @pytest.fixture
