@@ -15,6 +15,7 @@ Collections used by this project:
 """
 from __future__ import annotations
 
+import re
 import uuid
 import logging
 from datetime import datetime, timedelta, timezone
@@ -152,6 +153,9 @@ class FirestoreRepo:
 
 
 # ── Collection-specific repositories ─────────────────────────────────────────
+_TAG_RE = re.compile(r"<[^>]+>")
+
+
 class BooksRepo(FirestoreRepo):
     collection = "books"
 
@@ -182,6 +186,28 @@ class BooksRepo(FirestoreRepo):
         query = col.order_by("orderIndex", direction=firestore.Query.ASCENDING)
         docs = await query.get()
         return [d.to_dict() for d in docs if d.exists]
+
+    @staticmethod
+    def _has_content(chapter: Dict[str, Any]) -> bool:
+        """Visible text, not just markup (an empty editor saves "<p></p>")."""
+        return bool(_TAG_RE.sub("", chapter.get("content") or "").strip())
+
+    async def mark_generated_if_complete(self, book_id: str) -> bool:
+        """Move a draft / outlined book to "generated" once EVERY original chapter
+        (translations and segment variants excluded) has content.
+
+        Writing chapters one at a time (regenerate, manual save) never updated the
+        book, so it stayed "outlined" with all its chapters written. A published
+        book is left as is. Returns True when the status changed.
+        """
+        originals = [c for c in await self.get_chapters(book_id) if not c.get("sourceChapterId")]
+        if not originals or not all(self._has_content(c) for c in originals):
+            return False
+        book = await self.get(book_id)
+        if not book or book.get("status") not in ("draft", "outlined"):
+            return False
+        await self.update(book_id, {"status": "generated"})
+        return True
 
     async def create_chapter(self, book_id: str, data: Dict[str, Any]) -> Dict[str, Any]:
         """Add a chapter to the book's sub-collection."""
