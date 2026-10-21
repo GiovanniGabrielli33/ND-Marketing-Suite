@@ -40,8 +40,71 @@ def test_enable_thinking_env_parsing(monkeypatch, raw, expected):
 
 def test_defaults_point_to_a_current_model(monkeypatch):
     from app.config import Settings
-    for var in ("NVIDIA_DEFAULT_MODEL", "NVIDIA_MAX_TOKENS", "NVIDIA_ENABLE_THINKING"):
+    for var in ("NVIDIA_DEFAULT_MODEL", "NVIDIA_MAX_TOKENS", "NVIDIA_ENABLE_THINKING",
+                "NVIDIA_TIMEOUT_SECONDS", "NVIDIA_RETRIES"):
         monkeypatch.delenv(var, raising=False)
     s = Settings(_env_file=None)
-    assert s.nvidia_default_model == "nvidia/nemotron-3.5-super-vl-120b-a12b"
-    assert s.nvidia_max_tokens == 16384 and s.nvidia_enable_thinking is None
+    assert s.nvidia_default_model == "nvidia/nemotron-3.5-lightning-30b-a3b"
+    assert s.nvidia_max_tokens == 16384 and s.nvidia_enable_thinking is False
+    assert s.nvidia_timeout_seconds == 240 and s.nvidia_retries == 2
+
+
+# ── Retries of one call on transient provider errors ─────────────────────────
+def _req():
+    import httpx
+    return httpx.Request("POST", "https://integrate.api.nvidia.com/v1/chat/completions")
+
+
+def _status_error(cls, code):
+    import httpx
+    return cls(f"HTTP {code}", response=httpx.Response(code, request=_req()), body=None)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("make_error", [
+    lambda: __import__("openai").APITimeoutError(request=_req()),
+    lambda: _status_error(__import__("openai").InternalServerError, 500),
+    lambda: _status_error(__import__("openai").RateLimitError, 429),
+])
+async def test_transient_error_is_retried_then_succeeds(app, make_error):
+    from app.services import gemini_service as g
+    create = AsyncMock(side_effect=[make_error(), _response("Listo")])
+    sleep = AsyncMock()
+    with (
+        patch.object(g._client.chat.completions, "create", create),
+        patch.object(g.asyncio, "sleep", sleep),
+        patch.object(g.settings, "nvidia_retries", 2),
+    ):
+        assert await g._raw_completion([{"role": "user", "content": "x"}]) == "Listo"
+    assert create.await_count == 2 and sleep.await_args.args[0] == 3
+
+
+@pytest.mark.asyncio
+async def test_gives_up_after_configured_retries(app):
+    import openai
+    from app.services import gemini_service as g
+    create = AsyncMock(side_effect=[_status_error(openai.InternalServerError, 500)] * 3)
+    sleep = AsyncMock()
+    with (
+        patch.object(g._client.chat.completions, "create", create),
+        patch.object(g.asyncio, "sleep", sleep),
+        patch.object(g.settings, "nvidia_retries", 2),
+        pytest.raises(openai.InternalServerError),
+    ):
+        await g._raw_completion([{"role": "user", "content": "x"}])
+    assert create.await_count == 3
+    assert [c.args[0] for c in sleep.await_args_list] == [3, 10]
+
+
+@pytest.mark.asyncio
+async def test_non_transient_error_is_not_retried(app):
+    import openai
+    from app.services import gemini_service as g
+    create = AsyncMock(side_effect=_status_error(openai.NotFoundError, 404))   # retired model
+    with (
+        patch.object(g._client.chat.completions, "create", create),
+        patch.object(g.asyncio, "sleep", AsyncMock()),
+        pytest.raises(openai.NotFoundError),
+    ):
+        await g._raw_completion([{"role": "user", "content": "x"}])
+    assert create.await_count == 1
