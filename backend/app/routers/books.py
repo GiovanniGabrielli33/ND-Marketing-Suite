@@ -20,6 +20,7 @@ Endpoints:
 """
 from __future__ import annotations
 
+import logging
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
@@ -39,6 +40,7 @@ from app.workers.tasks.content_tasks import (
     task_refine_chapter,
 )
 
+logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/books", tags=["Books"])
 
 
@@ -386,4 +388,8 @@ async def save_chapter_content(
         "status":           "edited",
         "contentAvailable": True,
     })
+    try:  # the chapter is saved; the book status is a best-effort follow-up
+        await books_repo.mark_generated_if_complete(book_id)
+    except Exception:
+        logger.warning("Could not refresh status of book %s", book_id, exc_info=True)
     return updated
