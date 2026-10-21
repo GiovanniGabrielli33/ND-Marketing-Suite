@@ -20,12 +20,19 @@ NVIDIA NIM free tier: 40 req/min, no daily cap.
 """
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
 import re
 from typing import Any, Dict, List, Optional
 
-from openai import AsyncOpenAI
+from openai import (
+    APIConnectionError,
+    APITimeoutError,
+    AsyncOpenAI,
+    InternalServerError,
+    RateLimitError,
+)
 
 from app.config import settings
 from app.services.segments import segment_brief
@@ -46,8 +53,12 @@ _client = AsyncOpenAI(
     api_key=settings.nvidia_api_key,
     base_url=settings.nvidia_base_url,
     timeout=settings.nvidia_timeout_seconds,
-    max_retries=0,  # retries are handled by the Celery task (with backoff)
+    max_retries=0,  # retried in _raw_completion (transient errors only, with backoff)
 )
+
+# Errors worth retrying: the call may succeed a few seconds later.
+_TRANSIENT_ERRORS = (APITimeoutError, APIConnectionError, RateLimitError, InternalServerError)
+_RETRY_BACKOFF_SECONDS = (3, 10, 20)
 
 # ── Writing style prompts ─────────────────────────────────────────────────────
 STYLE_PROMPTS = {
@@ -88,15 +99,30 @@ async def _raw_completion(
     messages: List[Dict[str, str]],
     model_name: Optional[str] = None,
 ) -> str:
-    """Single provider call — no brand logic. Use _chat_completion() instead."""
-    response = await _client.chat.completions.create(
-        model=model_name or settings.nvidia_default_model,
-        messages=messages,
-        temperature=settings.nvidia_temperature,
-        top_p=settings.nvidia_top_p,
-        max_tokens=settings.nvidia_max_tokens,
-        extra_body=_provider_extras(),
-    )
+    """Single provider call — no brand logic. Use _chat_completion() instead.
+
+    Transient provider errors (timeout, 429, 5xx, connection) are retried up to
+    settings.nvidia_retries times with backoff; anything else is raised at once.
+    """
+    attempts = max(0, settings.nvidia_retries) + 1
+    for attempt in range(attempts):
+        try:
+            response = await _client.chat.completions.create(
+                model=model_name or settings.nvidia_default_model,
+                messages=messages,
+                temperature=settings.nvidia_temperature,
+                top_p=settings.nvidia_top_p,
+                max_tokens=settings.nvidia_max_tokens,
+                extra_body=_provider_extras(),
+            )
+            break
+        except _TRANSIENT_ERRORS as exc:
+            if attempt == attempts - 1:
+                raise
+            wait = _RETRY_BACKOFF_SECONDS[min(attempt, len(_RETRY_BACKOFF_SECONDS) - 1)]
+            logger.warning("LLM call failed (%s), retry %d/%d in %ds",
+                           type(exc).__name__, attempt + 1, attempts - 1, wait)
+            await asyncio.sleep(wait)
     choice = response.choices[0]
     if choice.finish_reason == "length":
         logger.warning(

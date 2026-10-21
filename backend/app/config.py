@@ -75,9 +75,12 @@ class Settings(BaseSettings):
     # ── NVIDIA NIM (Nemotron) — active LLM provider ─────────────────────────────
     nvidia_api_key: str = ""
     nvidia_base_url: str = "https://integrate.api.nvidia.com/v1"
-    # Nemotron 3 Super was retired from the hosted API (404 "Function not found",
-    # 20-oct-2026). NVIDIA rotates hosted models, so keep this configurable.
-    nvidia_default_model: str = "nvidia/nemotron-3.5-super-vl-120b-a12b"
+    # NVIDIA rotates the models of its free hosted API, so keep this configurable.
+    #   20-oct-2026: nemotron-3-super-120b-a12b retired (404 "Function not found").
+    #   21-oct-2026: nemotron-3.5-super-vl-120b-a12b timed out on long chapters and
+    #                answered HTTP 500 under load → nemotron-3.5-lightning-30b-a3b
+    #                (fast and stable; used for the client demo).
+    nvidia_default_model: str = "nvidia/nemotron-3.5-lightning-30b-a3b"
     # Room for the reasoning trace + a long chapter (reasoning also counts here).
     nvidia_max_tokens: int = 16384
     nvidia_temperature: float = 0.7
@@ -85,13 +88,18 @@ class Settings(BaseSettings):
     # Reasoning toggle sent as chat_template_kwargs.enable_thinking.
     #   None  (unset / empty) → not sent; the model uses its own default.
     #   False / True          → sent explicitly.
-    # Nemotron 3.5 Super VL returns HTTP 500 when asked to disable thinking, so
-    # the default is None. Set it only for models that accept the switch.
-    nvidia_enable_thinking: Optional[bool] = None
+    # Lightning accepts the switch and writes much faster without reasoning, so the
+    # default is False. Nemotron 3.5 Super VL returns HTTP 500 with False: leave it
+    # empty (None) for models that reject the switch.
+    nvidia_enable_thinking: Optional[bool] = False
     # Per-request timeout for the LLM provider. Without it the OpenAI client waits
     # up to 600 s (x2 internal retries) on a stalled NVIDIA request, and the job
-    # looks frozen in the UI. Celery already retries the whole task on failure.
-    nvidia_timeout_seconds: float = 120.0
+    # looks frozen in the UI. A long chapter can need more than 120 s.
+    nvidia_timeout_seconds: float = 240.0
+    # Retries of ONE LLM call on transient provider errors (timeout, 429, 5xx,
+    # connection). Task-level Celery retries redo the whole book; a chapter that
+    # failed inside "generate all" was simply skipped before these existed.
+    nvidia_retries: int = 2
 
     @field_validator("nvidia_enable_thinking", mode="before")
     @classmethod

@@ -248,6 +248,14 @@ def task_generate_all_content(
         raise self.retry(exc=exc)
 
 
+def _sync_book_status(book_id: str) -> None:
+    """Best effort: the chapter is already saved, never fail the job over this."""
+    try:
+        _run(books_repo.mark_generated_if_complete(book_id))
+    except Exception:
+        logger.warning("Could not refresh status of book %s", book_id, exc_info=True)
+
+
 # ─────────────────────────────────────────────────────────────────────────────
 # Task: generate_single_chapter
 # ─────────────────────────────────────────────────────────────────────────────
@@ -268,6 +276,7 @@ def task_generate_single_chapter(
 
         update = _write_chapter(book, chapter, _book_outline(book_id), content_type, style)
         updated = _run(books_repo.update_chapter(book_id, chapter_id, update))
+        _sync_book_status(book_id)
 
         _run(jobs_repo.complete_job(job_id, {"chapter": updated}))
         logger.info("generate_single_chapter done: job=%s chapter=%s", job_id, chapter_id)
