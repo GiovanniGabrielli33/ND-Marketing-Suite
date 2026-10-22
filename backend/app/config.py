@@ -3,7 +3,7 @@ Centralised application configuration using Pydantic Settings.
 All values are loaded from environment variables (or .env file).
 """
 from functools import lru_cache
-from typing import List, Optional
+from typing import List, Literal, Optional
 
 from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -66,13 +66,31 @@ class Settings(BaseSettings):
     google_application_credentials: str = ""
     firestore_database: str = "(default)"
 
-    # ── Gemini (legacy, kept for reference / rollback) ─────────────────────────
-    gemini_api_key: str = ""
-    gemini_default_model: str = "gemini-3.6-flash"
-    gemini_max_tokens: int = 8192
-    gemini_temperature: float = 0.7
+    # ── LLM provider ──────────────────────────────────────────────────────────
+    # Both are reached through their OpenAI-compatible endpoints with the same
+    # client; switch with LLM_PROVIDER in .env (no code change).
+    #   gemini → company API key provided by the client (22-oct-2026). Default.
+    #   nvidia → free hosted NIM models; fallback when there is no Gemini key.
+    llm_provider: Literal["gemini", "nvidia"] = "gemini"
 
-    # ── NVIDIA NIM (Nemotron) — active LLM provider ─────────────────────────────
+    # ── Google Gemini (OpenAI-compatible endpoint) ───────────────────────────
+    gemini_api_key: str = ""
+    gemini_base_url: str = "https://generativelanguage.googleapis.com/v1beta/openai/"
+    # 22-oct-2026 test with the company key, ~1.000-word chapter: 3.8-flash 27 s,
+    # 3.5-flash 17 s, 3.5-flash-lite 7 s, 3.1-pro-preview 58 s; 2.5-* retired (404).
+    gemini_default_model: str = "gemini-3.8-flash"
+    # Gemini 3 models reason before answering and that counts against max_tokens:
+    # with 800 tokens a short post came back cut. Keep plenty of room.
+    gemini_max_tokens: int = 16384
+    gemini_temperature: float = 0.7
+    gemini_top_p: float = 0.95
+    # Optional reasoning_effort ("minimal" / "low" / "medium" / "high"); empty =
+    # not sent, the model decides. Lower = faster, shallower.
+    gemini_reasoning_effort: Optional[str] = None
+    gemini_timeout_seconds: float = 240.0
+    gemini_retries: int = 2
+
+    # ── NVIDIA NIM (Nemotron) — fallback LLM provider ───────────────────────────
     nvidia_api_key: str = ""
     nvidia_base_url: str = "https://integrate.api.nvidia.com/v1"
     # NVIDIA rotates the models of its free hosted API, so keep this configurable.
@@ -101,10 +119,15 @@ class Settings(BaseSettings):
     # failed inside "generate all" was simply skipped before these existed.
     nvidia_retries: int = 2
 
-    @field_validator("nvidia_enable_thinking", mode="before")
+    @field_validator("nvidia_enable_thinking", "gemini_reasoning_effort", mode="before")
     @classmethod
     def _empty_is_unset(cls, v):
         return None if isinstance(v, str) and not v.strip() else v
+
+    @field_validator("llm_provider", mode="before")
+    @classmethod
+    def _provider_lower(cls, v):
+        return v.strip().lower() if isinstance(v, str) else v
 
     # ── Supabase Storage ──────────────────────────────────────────────────────
     supabase_url: str = ""

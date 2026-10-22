@@ -116,7 +116,7 @@ export default function Chat() {
           </div>
           <div>
             <h1 className="text-lg font-bold text-gray-900">Asistente IA</h1>
-            <p className="text-xs text-gray-400">Powered by NVIDIA Nemotron</p>
+            <p className="text-xs text-gray-400">Powered by Google Gemini</p>
           </div>
         </div>
         <button

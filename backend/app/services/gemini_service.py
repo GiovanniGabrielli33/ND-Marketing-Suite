@@ -1,5 +1,6 @@
 """
-LLM service — NVIDIA NIM (Nemotron) backend, OpenAI-compatible API.
+LLM service — Google Gemini or NVIDIA NIM (LLM_PROVIDER), both through their
+OpenAI-compatible APIs with the same client.
 
 Provides typed helpers for all AI operations in the application:
   - generate_chapters()      → chapter outline from book concept
@@ -16,7 +17,9 @@ function signature unchanged on purpose — routers/ and workers/tasks/ import
 it by these exact names. Only the underlying provider changed (Gemini → NVIDIA
 NIM / Nemotron), migrated 2026-09-22 after the Gemini free-tier daily quota
 (20-500 req/day depending on model) proved too restrictive for dev/testing.
-NVIDIA NIM free tier: 40 req/min, no daily cap.
+NVIDIA NIM free tier: 40 req/min, no daily cap. On 22-oct-2026 the client
+provided a company Gemini key and Gemini became the default provider again
+(NVIDIA kept as fallback, see app/config.py).
 """
 from __future__ import annotations
 
@@ -24,6 +27,7 @@ import asyncio
 import json
 import logging
 import re
+from dataclasses import dataclass
 from typing import Any, Dict, List, Optional
 
 from openai import (
@@ -48,11 +52,51 @@ from app.services.brand_service import (
 
 logger = logging.getLogger(__name__)
 
-# ── Configure NVIDIA NIM client once ──────────────────────────────────────────
+# ── Active provider, resolved once from settings ──────────────────────────────
+@dataclass(frozen=True)
+class LLMConfig:
+    provider: str
+    api_key: str
+    base_url: str
+    model: str
+    max_tokens: int
+    temperature: float
+    top_p: float
+    timeout: float
+    retries: int
+    extra_body: Optional[Dict[str, Any]] = None
+
+
+def active_llm(s=settings) -> LLMConfig:
+    """Settings of the provider in LLM_PROVIDER. Gemini without a key falls back
+    to NVIDIA (logged), so a missing key never takes the whole app down."""
+    provider = s.llm_provider
+    if provider == "gemini" and not s.gemini_api_key:
+        logger.warning("LLM_PROVIDER=gemini but GEMINI_API_KEY is empty — using NVIDIA.")
+        provider = "nvidia"
+
+    if provider == "gemini":
+        extras = {"reasoning_effort": s.gemini_reasoning_effort} if s.gemini_reasoning_effort else None
+        return LLMConfig("gemini", s.gemini_api_key, s.gemini_base_url, s.gemini_default_model,
+                         s.gemini_max_tokens, s.gemini_temperature, s.gemini_top_p,
+                         s.gemini_timeout_seconds, s.gemini_retries, extras)
+
+    # NVIDIA: the reasoning switch is only sent when configured — some hosted
+    # models reject it (Nemotron 3.5 Super VL → HTTP 500 with enable_thinking=false).
+    extras = (None if s.nvidia_enable_thinking is None
+              else {"chat_template_kwargs": {"enable_thinking": s.nvidia_enable_thinking}})
+    return LLMConfig("nvidia", s.nvidia_api_key, s.nvidia_base_url, s.nvidia_default_model,
+                     s.nvidia_max_tokens, s.nvidia_temperature, s.nvidia_top_p,
+                     s.nvidia_timeout_seconds, s.nvidia_retries, extras)
+
+
+_LLM = active_llm()
+logger.info("LLM provider: %s (model=%s)", _LLM.provider, _LLM.model)
+
 _client = AsyncOpenAI(
-    api_key=settings.nvidia_api_key,
-    base_url=settings.nvidia_base_url,
-    timeout=settings.nvidia_timeout_seconds,
+    api_key=_LLM.api_key,
+    base_url=_LLM.base_url,
+    timeout=_LLM.timeout,
     max_retries=0,  # retried in _raw_completion (transient errors only, with backoff)
 )
 
@@ -86,15 +130,6 @@ SOCIAL_LIMITS = {
 }
 
 
-def _provider_extras() -> Optional[Dict[str, Any]]:
-    """NVIDIA-specific body fields. The reasoning switch is only sent when it is
-    configured: some hosted models reject it (Nemotron 3.5 Super VL → HTTP 500
-    with enable_thinking=false), others ignore it."""
-    if settings.nvidia_enable_thinking is None:
-        return None
-    return {"chat_template_kwargs": {"enable_thinking": settings.nvidia_enable_thinking}}
-
-
 async def _raw_completion(
     messages: List[Dict[str, str]],
     model_name: Optional[str] = None,
@@ -102,18 +137,19 @@ async def _raw_completion(
     """Single provider call — no brand logic. Use _chat_completion() instead.
 
     Transient provider errors (timeout, 429, 5xx, connection) are retried up to
-    settings.nvidia_retries times with backoff; anything else is raised at once.
+    the provider's `retries` times with backoff; anything else is raised at once.
     """
-    attempts = max(0, settings.nvidia_retries) + 1
+    llm = _LLM
+    attempts = max(0, llm.retries) + 1
     for attempt in range(attempts):
         try:
             response = await _client.chat.completions.create(
-                model=model_name or settings.nvidia_default_model,
+                model=model_name or llm.model,
                 messages=messages,
-                temperature=settings.nvidia_temperature,
-                top_p=settings.nvidia_top_p,
-                max_tokens=settings.nvidia_max_tokens,
-                extra_body=_provider_extras(),
+                temperature=llm.temperature,
+                top_p=llm.top_p,
+                max_tokens=llm.max_tokens,
+                extra_body=llm.extra_body,
             )
             break
         except _TRANSIENT_ERRORS as exc:
@@ -126,8 +162,8 @@ async def _raw_completion(
     choice = response.choices[0]
     if choice.finish_reason == "length":
         logger.warning(
-            "LLM output truncated at max_tokens=%s (model=%s) — consider raising NVIDIA_MAX_TOKENS.",
-            settings.nvidia_max_tokens, model_name or settings.nvidia_default_model,
+            "LLM output truncated at max_tokens=%s (provider=%s, model=%s) — raise *_MAX_TOKENS.",
+            llm.max_tokens, llm.provider, model_name or llm.model,
         )
     return (choice.message.content or "").strip()
 
