@@ -200,8 +200,11 @@ def test_task_fails_cleanly_when_publication_was_deleted(app):
     ("La precisión supera el 70% de los leads.", "El libro no da cifras.", ["70%"]),
     ("Supera el 70% de los leads.", "Un estudio indica un 70 % de mejora.", []),
     ("Ventas B2B en el H2 con IA.", "Nada.", []),                       # glued to letters
-    ("Crece 3,5 veces y 12 equipos lo usan.", "Crecimiento de 3.5 veces.", ["12"]),
-    ("Más de 10 días sin actividad, 10 días.", "Sin cifras.", ["10"]),   # no duplicates
+    ("Crece 3,5 veces y 12 equipos lo usan.", "Crecimiento de 3.5 veces.", ["12 equipos"]),
+    ("Más de 10 días sin actividad, 10 días.", "Sin cifras.", ["10 días"]),   # no duplicates
+    # real case 22-oct: the book has a bare 10 elsewhere but never "10 días"
+    ("Si una oportunidad pasa más de 10 días sin actividad...", "Llama en 10 minutos. Total × 100.", ["10 días"]),
+    ("Una precisión por encima del 70% indica...", "Una precisión por encima del 70% indica que...", []),
 ])
 def test_invented_figures(ca, text, allowed, expected):
     assert ca.invented_figures(text, allowed) == expected

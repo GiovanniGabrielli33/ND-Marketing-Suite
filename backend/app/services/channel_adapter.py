@@ -230,26 +230,42 @@ def _with_instructions(source: str, instructions: str) -> str:
 # prediction accuracy above 70%" although the book never says it, despite the
 # prompt forbidding invented figures. So it is checked, not just asked for.
 # A number glued to letters (B2B, H2, Q3) is not a figure: the look-arounds skip it.
-_FIGURE_RE = re.compile(r"(?<![\w.,])\d+(?:[.,]\d+)*(?:\s?%)?(?![\w%])")
+# A plain number is compared WITH the word after it ("10 días"), because a book
+# almost always contains a bare "10" somewhere; a percentage is compared by value.
+# Limitation: numbers written in words ("diez días") are not detected.
+_FIGURE_RE = re.compile(r"(?<![\w.,])(\d+(?:[.,]\d+)*)(\s?%)?(?![\w%])(?:\s+([^\W\d_]+))?")
 
 
-def _norm_figure(raw: str) -> str:
-    return raw.replace(" ", "").replace(",", ".")
+def _figures(text: str) -> List[tuple]:
+    """(shown text, keys) per figure: keys = what must appear in the source for it
+    to count as supported."""
+    out = []
+    for m in _FIGURE_RE.finditer(_plain(text)):
+        value = m.group(1).replace(",", ".")
+        if m.group(2):                                   # percentage → by value
+            out.append((m.group(1) + "%", {f"{value}%"}))
+        elif m.group(3):                                 # number + unit word
+            out.append((f"{m.group(1)} {m.group(3)}", {f"{value} {m.group(3).lower()}"}))
+        else:                                            # bare number
+            out.append((m.group(1), {value}))
+    return out
 
 
 def invented_figures(text: str, allowed: str) -> List[str]:
-    """Numbers / percentages in `text` that do not appear in `allowed` (the source
-    + the marketer's instructions), in order of appearance, without duplicates."""
+    """Figures in `text` that the source + the marketer's instructions do not
+    support, in order of appearance, without duplicates."""
     known = set()
-    for f in _FIGURE_RE.findall(_plain(allowed)):
-        n = _norm_figure(f)
-        known.add(n)
-        known.add(n.rstrip("%"))           # "70 %" in the source also allows "70"
+    for m in _FIGURE_RE.finditer(_plain(allowed)):
+        value = m.group(1).replace(",", ".")
+        known.add(value)
+        if m.group(2):
+            known.add(f"{value}%")
+        if m.group(3):
+            known.add(f"{value} {m.group(3).lower()}")
     found: List[str] = []
-    for f in _FIGURE_RE.findall(_plain(text)):
-        n = _norm_figure(f)
-        if n not in known and n.rstrip("%") not in known and f.strip() not in found:
-            found.append(f.strip())
+    for shown, keys in _figures(text):
+        if not keys & known and shown not in found:
+            found.append(shown)
     return found
 
 
