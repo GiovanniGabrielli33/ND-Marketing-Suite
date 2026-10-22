@@ -6,7 +6,7 @@ import { NavLink } from 'react-router-dom'
 import {
   LayoutDashboard, BookOpen, Briefcase, BarChart2,
   Settings, LogOut, ChevronLeft, ChevronRight, X,
-  Users, MessageSquare, Image, FileText, Megaphone,
+  Users, MessageSquare, Image, FileText, Megaphone, Send,
 } from 'lucide-react'
 import { useAuth } from '@/hooks/useAuth'
 
@@ -16,6 +16,7 @@ const NAV_ITEMS = [
   { to: '/proposals',  icon: Briefcase,       label: 'Propuestas' },
   { to: '/customers',  icon: Users,           label: 'Clientes' },
   { to: '/campaigns',  icon: Megaphone,       label: 'Campañas' },
+  { to: '/publications', icon: Send,          label: 'Publicaciones' },
   { to: '/assets',     icon: Image,           label: 'Contenido IA' },
   { to: '/templates',  icon: FileText,        label: 'Plantillas' },
   { to: '/reports',    icon: BarChart2,       label: 'Reportes' },

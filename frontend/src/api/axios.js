@@ -247,6 +247,18 @@ export const campaignsApi = {
   toggleMilestone: (id, milestoneId, done) => api.patch(`/campaigns/${id}/milestones/${milestoneId}`, { done }),
 }
 
+// Multichannel publishing (RF-MKT-08)
+export const publicationsApi = {
+  list:     (params)          => api.get('/publications', { params }),
+  create:   (data)            => api.post('/publications', data),
+  get:      (id)              => api.get(`/publications/${id}`),
+  update:   (id, data)        => api.put(`/publications/${id}`, data),
+  delete:   (id)              => api.delete(`/publications/${id}`),
+  adapt:    (id, data)        => api.post(`/publications/${id}/adapt`, data),
+  publish:  (id, data)        => api.post(`/publications/${id}/publish`, data),
+  export:   (id, fmt)         => api.get(`/publications/${id}/export`, { params: { format: fmt }, responseType: 'blob' }),
+}
+
 // Pipeline (v2 — Prospecting Agents)
 export const pipelineApi = {
   // Config

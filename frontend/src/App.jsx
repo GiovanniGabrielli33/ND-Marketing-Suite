@@ -26,6 +26,8 @@ import AssetList            from '@/pages/assets/AssetList'
 import TemplateList         from '@/pages/templates/TemplateList'
 import CampaignList         from '@/pages/campaigns/CampaignList'
 import CampaignDetail       from '@/pages/campaigns/CampaignDetail'
+import PublicationList      from '@/pages/publications/PublicationList'
+import PublicationDetail    from '@/pages/publications/PublicationDetail'
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -89,6 +91,10 @@ export default function App() {
                 {/* Campaigns (RF-MKT-12) */}
                 <Route path="/campaigns"            element={<CampaignList />} />
                 <Route path="/campaigns/:id"        element={<CampaignDetail />} />
+
+                {/* Publications (RF-MKT-08) */}
+                <Route path="/publications"         element={<PublicationList />} />
+                <Route path="/publications/:id"     element={<PublicationDetail />} />
 
                 {/* Marketing Assets */}
                 <Route path="/assets"               element={<AssetList />} />
