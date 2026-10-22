@@ -7,6 +7,7 @@
   DELETE /publications/{id}            delete (the source content is untouched)
   POST   /publications/{id}/publish    record it as published (manual export or integration)
   POST   /publications/{id}/adapt      write the channel version with AI (async job)
+  GET    /publications/{id}/export     download it for manual publishing (txt / md / html / eml)
 
 Datetimes are stored as UTC `datetime` (Firestore timestamps), so ordering by
 date works regardless of the client's timezone.
@@ -17,6 +18,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi.responses import Response
 
 from app.dependencies.auth import CurrentUser, get_current_user
 from app.schemas.job import JobAccepted
@@ -26,7 +28,7 @@ from app.schemas.publication import (
     PublicationOut, PublicationSource, PublicationStatus, PublicationUpdate, SourceType,
     _check_content,
 )
-from app.services import channel_adapter, content_agents
+from app.services import channel_adapter, content_agents, publication_export
 from app.services.firestore_service import (
     assets_repo, books_repo, campaigns_repo, jobs_repo, now_utc, publications_repo,
 )
@@ -356,3 +358,27 @@ async def adapt_publication(
     await publications_repo.update(publication_id, {"adaptJobId": job["id"]})
     task_adapt_publication.delay(job["id"], publication_id, source, options)
     return JobAccepted(job_id=job["id"])
+
+
+# ── Export for manual publishing ──────────────────────────────────────────────
+@router.get("/{publication_id}/export")
+async def export_publication(
+    publication_id: str,
+    fmt:            str         = Query("txt", alias="format", pattern="^(txt|md|html|eml)$"),
+    user:           CurrentUser = Depends(get_current_user),
+):
+    """Download the publication to paste or upload it by hand (RF-MKT-08:
+    "...o exportarlo para publicación manual"). `eml` = email draft, email only."""
+    publication = await _get_publication_for_user(publication_id, user)
+    if not (publication.get("content") or "").strip():
+        raise HTTPException(status_code=422, detail="La publicación no tiene contenido para exportar.")
+    try:
+        body = publication_export.export(publication, fmt)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    name = publication_export.filename(publication, fmt)
+    return Response(
+        content=body,
+        media_type=publication_export.MEDIA_TYPES[fmt],
+        headers={"Content-Disposition": f'attachment; filename="{name}"'},
+    )
