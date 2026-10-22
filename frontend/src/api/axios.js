@@ -227,7 +227,6 @@ export const analysisApi = {
 
 // Publishing
 export const publishingApi = {
-  publish:   (bookId, data) => api.post(`/books/${bookId}/publish`, data),
   translate: (bookId, data) => api.post(`/books/${bookId}/translate`, data),
 }
 
