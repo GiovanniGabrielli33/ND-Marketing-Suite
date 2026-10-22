@@ -15,12 +15,15 @@ from __future__ import annotations
 
 import html
 import json
+import logging
 import re
 from dataclasses import dataclass
 from typing import Any, Dict, List, Optional
 
 from app.services import content_agents, gemini_service
 from app.services.text_utils import strip_code_fences
+
+logger = logging.getLogger(__name__)
 
 MAX_INSTRUCTIONS = 1000
 MAX_FIELD = 150                    # subject / preheader length accepted by the schema
@@ -222,6 +225,62 @@ def _with_instructions(source: str, instructions: str) -> str:
     return f"{source}\n\nEXTRA INSTRUCTIONS FROM THE MARKETER:\n{instructions}" if instructions else source
 
 
+# ── Figures the source does not support ──────────────────────────────────────
+# Real test, 22-oct-2026 (Gemini 3.8 Flash): LinkedIn and Instagram claimed "a
+# prediction accuracy above 70%" although the book never says it, despite the
+# prompt forbidding invented figures. So it is checked, not just asked for.
+# A number glued to letters (B2B, H2, Q3) is not a figure: the look-arounds skip it.
+_FIGURE_RE = re.compile(r"(?<![\w.,])\d+(?:[.,]\d+)*(?:\s?%)?(?![\w%])")
+
+
+def _norm_figure(raw: str) -> str:
+    return raw.replace(" ", "").replace(",", ".")
+
+
+def invented_figures(text: str, allowed: str) -> List[str]:
+    """Numbers / percentages in `text` that do not appear in `allowed` (the source
+    + the marketer's instructions), in order of appearance, without duplicates."""
+    known = set()
+    for f in _FIGURE_RE.findall(_plain(allowed)):
+        n = _norm_figure(f)
+        known.add(n)
+        known.add(n.rstrip("%"))           # "70 %" in the source also allows "70"
+    found: List[str] = []
+    for f in _FIGURE_RE.findall(_plain(text)):
+        n = _norm_figure(f)
+        if n not in known and n.rstrip("%") not in known and f.strip() not in found:
+            found.append(f.strip())
+    return found
+
+
+async def _drop_figures(text: str, figures: List[str], is_html: bool) -> str:
+    """One corrective pass: rewrite the claims that rely on unsupported figures."""
+    kind = "HTML" if is_html else "plain text"
+    prompt = f"""The text below contains figures that do NOT appear in its source: {", ".join(figures)}.
+Rewrite ONLY the sentences that use them so the claim no longer depends on a number
+(describe it qualitatively or drop the claim). Keep everything else exactly as it is:
+same language, tone, structure, length, hashtags and call to action.
+Output ONLY the corrected {kind}, with no comments before or after.
+
+TEXT:
+{text}"""
+    fixed = await gemini_service._chat_completion([{"role": "user", "content": prompt}])
+    return content_agents.clean_html(fixed) if is_html else _clean_post(fixed)
+
+
+async def _without_invented_figures(text: str, allowed: str, is_html: bool, channel: str) -> str:
+    figures = invented_figures(text, allowed)
+    if not figures:
+        return text
+    logger.info("adapt %s: unsupported figures %s — corrective pass", channel, figures)
+    fixed = await _drop_figures(text, figures, is_html)
+    remaining = invented_figures(fixed, allowed)
+    if remaining:
+        logger.warning("adapt %s: figures still unsupported after correction: %s", channel, remaining)
+    # Keep the correction only if it helped and did not wipe the text.
+    return fixed if fixed.strip() and len(remaining) < len(figures) else text
+
+
 # ── Entry point ───────────────────────────────────────────────────────────────
 async def adapt(
     channel: str,
@@ -232,14 +291,18 @@ async def adapt(
 ) -> Dict[str, Any]:
     """Return the fields to store on the publication: content (+ title / subject / preheader)."""
     extra = (instructions or "").strip()[:MAX_INSTRUCTIONS]
+    allowed = f"{source}\n{extra}"
     if channel in POST_SPECS:
-        return await _write_post(channel, source, language, tone, extra)
+        post = await _write_post(channel, source, language, tone, extra)
+        content = await _without_invented_figures(post["content"], allowed, False, channel)
+        return {"content": trim_to(content, POST_SPECS[channel].limit)}
     if channel not in DOCUMENT_CHANNELS:
         raise ValueError(f"Canal no soportado: {channel}")
 
     doc = await content_agents.write_document(
         DOCUMENT_CHANNELS[channel], _with_instructions(source, extra), language, tone)
+    html_doc = await _without_invented_figures(doc["html"], allowed, True, channel)
     if channel == "blog":
-        return {"content": doc["html"], "title": doc["title"][:300]}
-    email = split_email(doc["html"])
+        return {"content": html_doc, "title": doc["title"][:300]}
+    email = split_email(html_doc)
     return {**email, "title": doc["title"][:300]}

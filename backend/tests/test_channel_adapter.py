@@ -86,16 +86,16 @@ def test_trim_to(ca):
 # ── Blog / email ──────────────────────────────────────────────────────────────
 @pytest.mark.asyncio
 async def test_blog_uses_article_agent(ca):
-    with _chat(ARTICLE_HTML) as chat:
+    with _chat(ARTICLE_HTML, ARTICLE_HTML) as chat:   # 2nd = figure correction (no change)
         out = await ca.adapt("blog", SOURCE, instructions="Enfócate en pymes")
     assert out["content"].startswith("<h1>") and out["title"] == "Cómo calificar leads B2B con IA"
-    prompt = chat.await_args.args[0][-1]["content"]
+    prompt = chat.await_args_list[0].args[0][-1]["content"]
     assert "Enfócate en pymes" in prompt and "(article)" in prompt
 
 
 @pytest.mark.asyncio
 async def test_email_is_split_into_subject_preheader_and_body(ca):
-    with _chat(NEWSLETTER_HTML):
+    with _chat(NEWSLETTER_HTML, NEWSLETTER_HTML):
         out = await ca.adapt("email", SOURCE)
     assert out["subject"] == "3 señales de que tu pipeline necesita IA"
     assert out["preheader"] == "Lo que vimos en 40 equipos de ventas B2B"
@@ -193,3 +193,41 @@ def test_task_fails_cleanly_when_publication_was_deleted(app):
     with ps[0], ps[1], ps[2], ps[3], ps[4] as fail:
         pt.task_adapt_publication.run("job-1", "pub-1", SOURCE, {})
     assert fail.await_count == 1 and update.await_count == 0
+
+
+# ── Figures not supported by the source (real case: an invented "70%") ──────
+@pytest.mark.parametrize("text, allowed, expected", [
+    ("La precisión supera el 70% de los leads.", "El libro no da cifras.", ["70%"]),
+    ("Supera el 70% de los leads.", "Un estudio indica un 70 % de mejora.", []),
+    ("Ventas B2B en el H2 con IA.", "Nada.", []),                       # glued to letters
+    ("Crece 3,5 veces y 12 equipos lo usan.", "Crecimiento de 3.5 veces.", ["12"]),
+    ("Más de 10 días sin actividad, 10 días.", "Sin cifras.", ["10"]),   # no duplicates
+])
+def test_invented_figures(ca, text, allowed, expected):
+    assert ca.invented_figures(text, allowed) == expected
+
+
+@pytest.mark.asyncio
+async def test_post_with_invented_figure_gets_a_corrective_pass(ca):
+    invented = "La IA califica leads. Cuando la precisión supera el 70%, el modelo funciona. #IA"
+    fixed = "La IA califica leads. Cuando la precisión es alta y estable, el modelo funciona. #IA"
+    with _chat(invented, fixed) as chat:
+        out = await ca.adapt("linkedin", SOURCE)
+    assert out["content"] == fixed
+    correction = chat.await_args_list[1].args[0][0]["content"]
+    assert "70%" in correction and "do NOT appear in its source" in correction
+
+
+@pytest.mark.asyncio
+async def test_correction_that_does_not_help_keeps_the_original(ca):
+    invented = "Mejora un 70% la conversión. #IA"
+    with _chat(invented, "Mejora un 70% la conversión, y un 90% más. #IA"):
+        out = await ca.adapt("x", SOURCE)
+    assert out["content"] == invented
+
+
+@pytest.mark.asyncio
+async def test_figures_from_the_marketer_instructions_are_allowed(ca):
+    with _chat("Webinar el 28 de octubre con 50 cupos. #IA") as chat:
+        out = await ca.adapt("x", SOURCE, instructions="Invita al webinar del 28 de octubre, 50 cupos")
+    assert out["content"].startswith("Webinar el 28") and chat.await_count == 1
