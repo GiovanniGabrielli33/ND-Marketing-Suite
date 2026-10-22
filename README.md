@@ -1,6 +1,6 @@
 # NoonDalton AI Marketing Suite
 
-Full-stack AI-powered marketing content platform. Generates books, proposals, marketing assets, and social posts using NVIDIA NIM (Nemotron) — with a WYSIWYG editor, CRM-lite, analytics dashboard, and an AI chat assistant.
+Full-stack AI-powered marketing content platform. Generates books, proposals, marketing assets, and social posts using Google Gemini (with NVIDIA NIM / Nemotron as fallback) — with a WYSIWYG editor, CRM-lite, analytics dashboard, and an AI chat assistant.
 
 ---
 
@@ -11,7 +11,7 @@ Full-stack AI-powered marketing content platform. Generates books, proposals, ma
 | Backend API | Python 3.12 + FastAPI |
 | Database | Google Cloud Firestore |
 | Auth | Keycloak (JWT RS256 via JWKS) |
-| LLM | NVIDIA NIM · Nemotron 3.5 Lightning (OpenAI-compatible API) |
+| LLM | Google Gemini 3.8 Flash · fallback NVIDIA NIM Nemotron 3.5 Lightning (both via OpenAI-compatible API) |
 | File Storage | Supabase Storage |
 | Async Jobs | Celery + Redis |
 | Frontend | React 18 + Vite + Tailwind CSS + Zustand |
@@ -44,7 +44,7 @@ ND-Marketing-Suite/
 │   │   ├── schemas/               # Pydantic request/response models
 │   │   ├── services/
 │   │   │   ├── firestore_service.py  # Async Firestore repos
-│   │   │   ├── gemini_service.py     # All LLM calls (NVIDIA NIM; legacy filename)
+│   │   │   ├── gemini_service.py     # All LLM calls (Gemini / NVIDIA NIM; legacy filename)
 │   │   │   └── storage_service.py   # Supabase Storage wrapper
 │   │   └── workers/
 │   │       ├── celery_app.py         # Celery config (3 queues)
@@ -93,7 +93,7 @@ ND-Marketing-Suite/
 - Node 20+
 - Python 3.12+
 - A Google Cloud project with Firestore enabled
-- NVIDIA NIM API key (build.nvidia.com)
+- Google Gemini API key (company key) — or an NVIDIA NIM API key (build.nvidia.com) as fallback
 - Supabase project (for storage)
 
 ### 1. Clone and configure environment
@@ -122,7 +122,10 @@ GOOGLE_CLOUD_PROJECT=your-project-id
 GOOGLE_APPLICATION_CREDENTIALS=/path/to/service-account.json
 FIRESTORE_DATABASE=(default)
 
-# LLM (NVIDIA NIM)
+# LLM: gemini (default) | nvidia
+LLM_PROVIDER=gemini
+GEMINI_API_KEY=your-gemini-api-key
+GEMINI_DEFAULT_MODEL=gemini-3.8-flash
 NVIDIA_API_KEY=your-nvidia-api-key
 NVIDIA_DEFAULT_MODEL=nvidia/nemotron-3.5-lightning-30b-a3b
 
@@ -197,7 +200,7 @@ Key endpoint groups:
 | `/api/v1/customers` | CRM-lite CRUD + CSV bulk import |
 | `/api/v1/assets` | One-pagers, whitepapers, social posts, infographics |
 | `/api/v1/templates` | Reusable prompt/content templates |
-| `/api/v1/chat` | AI conversational assistant (multi-turn, Nemotron) |
+| `/api/v1/chat` | AI conversational assistant (multi-turn, active LLM provider) |
 | `/api/v1/reports` | KPI overview + per-book stats + Excel export |
 | `/api/v1/settings` | Org-level config (LLM model, CRM, social) |
 | `/api/v1/analysis` | SEO scoring, AI-detection, originality check |
@@ -273,7 +276,13 @@ assets/{assetId}
 settings/{userId}   ← keyed by user ID (one doc per org)
 ```
 
-### LLM (NVIDIA NIM) model selection
+### LLM provider and model selection
+
+`LLM_PROVIDER` picks the provider: `gemini` (default) or `nvidia`. Both are called through their OpenAI-compatible endpoints with the same client, retries and brand-guideline logic; if `LLM_PROVIDER=gemini` has no `GEMINI_API_KEY`, the app falls back to NVIDIA and logs a warning. After changing it: `docker compose up -d --force-recreate api worker`.
+
+Gemini (company key since 2026-10-22): `GEMINI_DEFAULT_MODEL` defaults to `gemini-3.8-flash`. Measured on 2026-10-22 for a ~1,000-word chapter: 3.8-flash 27 s, 3.5-flash 17 s, 3.5-flash-lite 7 s, 3.1-pro-preview 58 s; the 2.5 models are no longer available to new users (404). Gemini 3 reasons before answering and those tokens count against `GEMINI_MAX_TOKENS` (default 16384): a low value cuts the text. `GEMINI_REASONING_EFFORT` (`minimal`/`low`/`medium`/`high`) is optional.
+
+NVIDIA (fallback):
 
 The LLM provider is NVIDIA NIM (OpenAI-compatible API). The model is configured with the `NVIDIA_DEFAULT_MODEL` env var; the default is `nvidia/nemotron-3.5-lightning-30b-a3b`.
 Sampling is controlled with `NVIDIA_MAX_TOKENS` and `NVIDIA_TEMPERATURE`. `NVIDIA_ENABLE_THINKING` is only sent when set (`true` / `false`, default `false`); leave it empty for models that reject it. Each LLM call is retried up to `NVIDIA_RETRIES` times (default 2) on timeouts, 429 and 5xx; `NVIDIA_TIMEOUT_SECONDS` defaults to 240.
