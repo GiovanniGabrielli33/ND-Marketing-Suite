@@ -44,13 +44,7 @@ from app.workers.tasks.asset_tasks import (
 logger = logging.getLogger(__name__)
 router = APIRouter(tags=["Assets"])
 
-_LANG_CODES = {"es": "Español", "en": "English", "pt": "Português", "fr": "Français", "de": "Deutsch", "it": "Italiano"}
-
-
-def _language_name(value: Optional[str]) -> str:
-    """Old requests send 'es' / 'en'; the agents want a language name."""
-    v = (value or "").strip()
-    return _LANG_CODES.get(v.lower(), v) or "Español"
+_language_name = content_agents.language_name
 
 
 def _assert_owner(asset: dict, user: CurrentUser) -> None:
