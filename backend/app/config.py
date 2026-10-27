@@ -134,6 +134,11 @@ class Settings(BaseSettings):
     supabase_service_key: str = ""
     supabase_storage_bucket: str = "nd-assets"
 
+    # ── Content library (RF-MKT-04) ───────────────────────────────────────────
+    # Brand files (logos, images, PDFs) live on a local volume mounted at this path.
+    library_storage_dir: str = "/data/library"
+    library_max_upload_mb: int = 5
+
     # ── Redis / Celery ────────────────────────────────────────────────────────
     redis_url: str = "redis://localhost:6379/0"
     celery_broker_url: str = "redis://localhost:6379/0"

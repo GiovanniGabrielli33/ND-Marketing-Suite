@@ -38,7 +38,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 COPY . .
 
 # Create non-root user
-RUN useradd -m -u 1001 appuser && chown -R appuser /app
+RUN useradd -m -u 1001 appuser && chown -R appuser /app \
+    && mkdir -p /data/library && chown appuser /data/library   # content library volume (RF-MKT-04)
 USER appuser
 
 EXPOSE 8000

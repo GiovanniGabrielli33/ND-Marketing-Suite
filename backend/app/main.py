@@ -9,7 +9,7 @@ from app.routers import (
     health, books, jobs, proposals, customers,
     settings as settings_router, chat, reports,
     assets, templates, analysis, publishing, personalization, campaigns, publications,
-    book_export, dashboard,
+    book_export, dashboard, library,
 )
 
 # ── App instance ──────────────────────────────────────────────────────────────
@@ -53,3 +53,4 @@ app.include_router(campaigns.router,         prefix=API_PREFIX)
 app.include_router(publications.router,      prefix=API_PREFIX)
 app.include_router(book_export.router,       prefix=API_PREFIX)
 app.include_router(dashboard.router,         prefix=API_PREFIX)
+app.include_router(library.router,           prefix=API_PREFIX)
