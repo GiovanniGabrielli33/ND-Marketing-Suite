@@ -6,6 +6,7 @@ from typing import Literal, Optional, List
 from pydantic import BaseModel, Field, field_validator, model_validator
 
 from app.schemas.common import FirestoreDocOut
+from app.schemas.review import ReviewOut
 
 
 class AssetType(str, Enum):
@@ -118,8 +119,33 @@ class AssetOut(FirestoreDocOut):
     source:      Optional[str] = None    # "brief" | "book" (RF-MKT-01 generator)
     language:    Optional[str] = None
     error:       Optional[str] = None    # last failure reason, when status == "error"
+    review:      Optional[ReviewOut] = None   # RF-MKT-05, derived on read
 
 
 class AssetListResponse(BaseModel):
     items: List[AssetOut]
     total: int
+
+
+# ── RF-MKT-05: edit the generated text before approving it ───────────────────
+MAX_ASSET_HTML = 200_000
+
+
+class SocialPostEdit(BaseModel):
+    platform: str = Field(..., min_length=1, max_length=30)
+    content:  str = Field(..., max_length=5000)
+
+
+class AssetContentUpdate(BaseModel):
+    """HTML documents send `content`; social posts send `posts` (one per platform)."""
+    title:   Optional[str]                  = Field(None, min_length=1, max_length=300)
+    content: Optional[str]                  = Field(None, max_length=MAX_ASSET_HTML)
+    posts:   Optional[List[SocialPostEdit]] = Field(None, min_length=1, max_length=10)
+
+    @model_validator(mode="after")
+    def _something(self):
+        if self.title is None and self.content is None and self.posts is None:
+            raise ValueError("Nada que actualizar.")
+        if self.content is not None and self.posts is not None:
+            raise ValueError("Envía content (documentos) o posts (redes sociales), no ambos.")
+        return self

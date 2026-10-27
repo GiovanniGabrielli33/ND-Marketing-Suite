@@ -28,7 +28,7 @@ from app.schemas.publication import (
     PublicationOut, PublicationSource, PublicationStatus, PublicationUpdate, SourceType,
     _check_content,
 )
-from app.services import channel_adapter, content_agents, publication_export
+from app.services import channel_adapter, content_agents, publication_export, review
 from app.services.firestore_service import (
     assets_repo, books_repo, campaigns_repo, jobs_repo, now_utc, publications_repo,
 )
@@ -70,6 +70,7 @@ def _with_derived(doc: Dict[str, Any]) -> Dict[str, Any]:
     channel = PublicationChannel(doc["channel"])
     return {
         **doc,
+        "review":         review.effective("publication", doc),
         "characterCount": len(doc.get("content") or ""),
         "characterLimit": CHANNEL_LIMITS[channel],
     }
@@ -276,6 +277,8 @@ async def mark_published(
         raise HTTPException(status_code=422, detail="Cannot publish empty content.")
     if current.get("channel") == PublicationChannel.email.value and not current.get("subject"):
         raise HTTPException(status_code=422, detail="An email needs a subject before publishing.")
+    if not review.is_approved("publication", current):
+        raise HTTPException(status_code=409, detail="Aprueba el contenido antes de publicarlo.")
 
     published_at = _utc(body.publishedAt) or _now()
     if published_at > _now() + _CLOCK_SKEW:
