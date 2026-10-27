@@ -23,6 +23,8 @@ const TABS = [
 ]
 
 const variantTag = (ch) => ch.segmentLabel || ch.language || null
+// RF-MKT-05: flag sources that were not approved yet (the publication itself is reviewed again).
+const reviewNote = (item) => ({ approved: ' · ✓ Aprobado', rejected: ' · Rechazado' }[item.review?.status] ?? ' · Sin aprobar')
 const Empty = ({ children }) => <p className="text-sm text-gray-400 py-6 text-center">{children}</p>
 
 function SourceRow({ type, id, title, meta, bookRef, selected, onSelect }) {
@@ -145,7 +147,7 @@ export default function NewPublicationModal({ open, onClose, onCreated, initialS
                   : (chaptersQ.data ?? []).length === 0 ? <Empty>Este libro no tiene capítulos.</Empty>
                   : chaptersQ.data.map((ch) => (
                       <SourceRow key={ch.id} type="chapter" id={ch.id} bookRef={bookId} title={ch.title}
-                        meta={variantTag(ch) ? `Variante: ${variantTag(ch)}` : 'Original'}
+                        meta={(variantTag(ch) ? `Variante: ${variantTag(ch)}` : 'Original') + reviewNote(ch)}
                         selected={source} onSelect={setSource} />
                     ))}
               </>
@@ -153,7 +155,7 @@ export default function NewPublicationModal({ open, onClose, onCreated, initialS
             {tab === 'asset' && (
               assetsQ.isLoading ? <div className="flex justify-center py-6"><Spinner /></div>
                 : (assetsQ.data ?? []).length === 0 ? <Empty>No hay assets generados todavía.</Empty>
-                : assetsQ.data.map((a) => <SourceRow key={a.id} type="asset" id={a.id} title={a.title} meta={a.type}
+                : assetsQ.data.map((a) => <SourceRow key={a.id} type="asset" id={a.id} title={a.title} meta={a.type + reviewNote(a)}
                     selected={source} onSelect={setSource} />)
             )}
           </div>

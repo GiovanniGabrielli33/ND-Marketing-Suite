@@ -190,6 +190,8 @@ export const assetsApi = {
   generateSocialPosts: (bookId, data)   => api.post(`/books/${bookId}/assets/social-posts`, data),
   generateInfographic: (bookId, data)   => api.post(`/books/${bookId}/assets/infographic`, data),
   download:            (id)             => api.get(`/assets/${id}/download`, { responseType: 'blob' }),
+  // RF-MKT-05: edit the generated text ({ title?, content? } or { posts: [{ platform, content }] })
+  updateContent:       (id, data)       => api.put(`/assets/${id}/content`, data),
 }
 
 // Settings
@@ -257,6 +259,11 @@ export const publicationsApi = {
   adapt:    (id, data)        => api.post(`/publications/${id}/adapt`, data),
   publish:  (id, data)        => api.post(`/publications/${id}/publish`, data),
   export:   (id, fmt)         => api.get(`/publications/${id}/export`, { params: { format: fmt }, responseType: 'blob' }),
+}
+
+// Content review (RF-MKT-05): kind = chapter | asset | publication
+export const reviewsApi = {
+  decide: (kind, id, data) => api.post(`/reviews/${kind}/${id}`, data),
 }
 
 // Content library (RF-MKT-04)
