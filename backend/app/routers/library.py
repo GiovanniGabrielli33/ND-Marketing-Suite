@@ -195,7 +195,7 @@ async def upload_brand_asset(
         kind = BrandAssetKind.document if info.mime_type == "application/pdf" else BrandAssetKind.image
 
     file_id = library_store.new_file_id()
-    await asyncio.to_thread(library_store.save, user.sub, file_id, data)
+    await asyncio.to_thread(library_store.save, user.sub, file_id, data, info.mime_type)
     try:
         return await brand_assets_repo.create({
             "userId": user.sub, "name": display[:120], "kind": kind.value,

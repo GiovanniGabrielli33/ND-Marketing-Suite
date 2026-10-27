@@ -15,7 +15,8 @@ import pytest
 from PIL import Image
 
 from app.services import library_service as lib
-from app.services.library_storage import InvalidFile, LocalFileStore, sniff
+from app.services import library_storage
+from app.services.library_storage import InvalidFile, LocalFileStore, SupabaseFileStore, sniff
 from tests.conftest import FAKE_USER_SUB
 
 API = "/api/v1/library"
@@ -150,6 +151,60 @@ def test_store_rejects_path_traversal(tmp_path):
         store.save("../etc", "abc", b"x")
     with pytest.raises(ValueError):
         store.read(FAKE_USER_SUB, "../../passwd")
+
+
+class FakeBucket:
+    def __init__(self):
+        self.files: dict[str, tuple[bytes, dict]] = {}
+
+    def upload(self, path, file, file_options):
+        if path in self.files:
+            raise RuntimeError("The resource already exists")
+        self.files[path] = (file, file_options)
+
+    def download(self, path):
+        if path not in self.files:
+            raise RuntimeError("{'statusCode': 404, 'error': 'not_found', 'message': 'Object not found'}")
+        return self.files[path][0]
+
+    def remove(self, paths):
+        for p in paths:
+            self.files.pop(p, None)
+
+
+class TestSupabaseStore:
+    def _store(self):
+        bucket = FakeBucket()
+        client = type("C", (), {})()
+        client.storage = type("S", (), {"from_": staticmethod(lambda name: bucket)})()
+        return SupabaseFileStore(client=client, bucket="nd-assets"), bucket
+
+    def test_roundtrip_under_private_prefix(self):
+        store, bucket = self._store()
+        fid = store.new_file_id()
+        store.save(FAKE_USER_SUB, fid, PDF, "application/pdf")
+        path = f"library/{FAKE_USER_SUB}/{fid}"
+        assert bucket.files[path][1]["content-type"] == "application/pdf"
+        assert store.read(FAKE_USER_SUB, fid) == PDF
+        store.delete(FAKE_USER_SUB, fid)
+        with pytest.raises(FileNotFoundError):
+            store.read(FAKE_USER_SUB, fid)
+
+    def test_rejects_bad_keys(self):
+        store, _ = self._store()
+        with pytest.raises(ValueError):
+            store.save(FAKE_USER_SUB, "../x", b"x")
+
+    def test_build_store_picks_backend(self):
+        s = library_storage.settings
+        with patch.object(s, "library_storage", "local"):
+            assert isinstance(library_storage.build_store(), LocalFileStore)
+        with patch.object(s, "library_storage", "supabase"), patch.object(s, "supabase_url", "https://x.supabase.co"), \
+                patch.object(s, "supabase_service_key", "sb_secret_x"):
+            assert isinstance(library_storage.build_store(), SupabaseFileStore)
+        with patch.object(s, "library_storage", "supabase"), patch.object(s, "supabase_url", ""):
+            with pytest.raises(RuntimeError):
+                library_storage.build_store()
 
 
 # ── Brand assets ──────────────────────────────────────────────────────────────

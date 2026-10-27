@@ -124,7 +124,7 @@ class Settings(BaseSettings):
     def _empty_is_unset(cls, v):
         return None if isinstance(v, str) and not v.strip() else v
 
-    @field_validator("llm_provider", mode="before")
+    @field_validator("llm_provider", "library_storage", mode="before")
     @classmethod
     def _provider_lower(cls, v):
         return v.strip().lower() if isinstance(v, str) else v
@@ -135,7 +135,9 @@ class Settings(BaseSettings):
     supabase_storage_bucket: str = "nd-assets"
 
     # ── Content library (RF-MKT-04) ───────────────────────────────────────────
-    # Brand files (logos, images, PDFs) live on a local volume mounted at this path.
+    # Where brand files (logos, images, PDFs) go: "local" = a volume mounted at
+    # library_storage_dir; "supabase" = the private bucket supabase_storage_bucket.
+    library_storage: Literal["local", "supabase"] = "local"
     library_storage_dir: str = "/data/library"
     library_max_upload_mb: int = 5
 
