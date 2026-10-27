@@ -42,11 +42,12 @@ function SourceRow({ type, id, title, meta, bookRef, selected, onSelect }) {
   )
 }
 
-export default function NewPublicationModal({ open, onClose, onCreated }) {
+export default function NewPublicationModal({ open, onClose, onCreated, initialSource = null }) {
   const qc = useQueryClient()
-  const [tab, setTab] = useState('book')
-  const [bookId, setBookId] = useState('')
-  const [source, setSource] = useState(null)          // { type, refId, bookId? }
+  // initialSource ({ type, refId, bookId? }) comes from the content library's "Crear publicación".
+  const [tab, setTab] = useState(initialSource?.type ?? 'book')
+  const [bookId, setBookId] = useState(initialSource?.type === 'chapter' ? initialSource.bookId : '')
+  const [source, setSource] = useState(initialSource)
   const [channels, setChannels] = useState(['linkedin'])
   const [useAI, setUseAI] = useState(true)
   const [language, setLanguage] = useState('Español')

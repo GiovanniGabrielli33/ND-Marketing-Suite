@@ -10,6 +10,7 @@ Collections used by this project:
   - templates/{templateId}
   - campaigns/{campaignId}
   - assets/{assetId}
+  - brand_assets/{brandAssetId}
   - jobs/{jobId}
   - settings/{orgId}
 """
@@ -329,6 +330,10 @@ class PublicationsRepo(FirestoreRepo):
     collection = "publications"
 
 
+class BrandAssetsRepo(FirestoreRepo):
+    collection = "brand_assets"
+
+
 class SettingsRepo(FirestoreRepo):
     collection = "settings"
 
@@ -346,4 +351,5 @@ templates_repo  = TemplatesRepo()
 assets_repo     = AssetsRepo()
 campaigns_repo  = CampaignsRepo()
 publications_repo = PublicationsRepo()
+brand_assets_repo = BrandAssetsRepo()
 settings_repo   = SettingsRepo()
