@@ -134,6 +134,18 @@ class Settings(BaseSettings):
     supabase_service_key: str = ""
     supabase_storage_bucket: str = "nd-assets"
 
+    @field_validator("supabase_url", mode="before")
+    @classmethod
+    def _supabase_base_url(cls, v):
+        # The dashboard's "API URL" ends in /rest/v1/; the client needs the bare project URL.
+        if not isinstance(v, str):
+            return v
+        v = v.strip().rstrip("/")
+        for suffix in ("/rest/v1", "/storage/v1"):
+            if v.endswith(suffix):
+                v = v[: -len(suffix)]
+        return v
+
     # ── Content library (RF-MKT-04) ───────────────────────────────────────────
     # Where brand files (logos, images, PDFs) go: "local" = a volume mounted at
     # library_storage_dir; "supabase" = the private bucket supabase_storage_bucket.

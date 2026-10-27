@@ -207,6 +207,15 @@ class TestSupabaseStore:
                 library_storage.build_store()
 
 
+@pytest.mark.parametrize("raw", [
+    "https://abc.supabase.co", "https://abc.supabase.co/", " https://abc.supabase.co/rest/v1/ ",
+    "https://abc.supabase.co/storage/v1",
+])
+def test_supabase_url_is_normalized(raw):
+    from app.config import Settings
+    assert Settings(supabase_url=raw).supabase_url == "https://abc.supabase.co"
+
+
 # ── Brand assets ──────────────────────────────────────────────────────────────
 class TestBrandAssets:
     async def test_upload_png_then_download(self, client, repos):
