@@ -259,6 +259,21 @@ export const publicationsApi = {
   export:   (id, fmt)         => api.get(`/publications/${id}/export`, { params: { format: fmt }, responseType: 'blob' }),
 }
 
+// Content library (RF-MKT-04)
+export const libraryApi = {
+  search:      (params)       => api.get('/library', { params, paramsSerializer: { indexes: null } }),
+  setLabels:   (type, id, data) => api.patch(`/library/items/${type}/${id}`, data),
+  listBrand:   (params)       => api.get('/library/brand-assets', { params }),
+  // FormData: let the browser set multipart/form-data with its boundary.
+  uploadBrand: (formData)     => api.post('/library/brand-assets', formData, {
+    headers: { 'Content-Type': 'multipart/form-data' }, timeout: 120_000,
+  }),
+  updateBrand: (id, data)     => api.put(`/library/brand-assets/${id}`, data),
+  deleteBrand: (id)           => api.delete(`/library/brand-assets/${id}`),
+  brandFile:   (id, download = false) =>
+    api.get(`/library/brand-assets/${id}/file`, { params: { download }, responseType: 'blob' }),
+}
+
 // Pipeline (v2 — Prospecting Agents)
 export const pipelineApi = {
   // Config
