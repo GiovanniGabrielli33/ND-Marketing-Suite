@@ -73,6 +73,13 @@ def payload(**overrides) -> dict:
     return base
 
 
+def _approve(repo, pub_id):
+    """RF-MKT-05: publishing needs the current content approved."""
+    from app.services.review import ReviewDecision, decide
+    repo.docs[pub_id]["review"] = decide("publication", repo.docs[pub_id], ReviewDecision.approve,
+                                         None, FAKE_USER_SUB, "Test User")
+
+
 async def _create(client, **overrides) -> dict:
     resp = await client.post(API, json=payload(**overrides))
     assert resp.status_code == 201, resp.text
@@ -236,6 +243,8 @@ async def test_empty_update_changes_nothing(client, repo):
 async def test_mark_published_records_url_and_locks_editing(client, repo):
     body = await _create(client, scheduledAt=FUTURE)
     url = "https://www.linkedin.com/feed/update/urn:li:activity:123/"
+    assert (await client.post(f"{API}/{body['id']}/publish", json={})).status_code == 409   # not approved yet
+    _approve(repo, body["id"])
     resp = await client.post(f"{API}/{body['id']}/publish", json={"externalUrl": url})
     assert resp.status_code == 200
     out = resp.json()
@@ -254,12 +263,14 @@ async def test_publish_requires_content_and_email_subject(client, repo):
     email = await _create(client, channel="email", content="<p>Hola</p>")
     assert (await client.post(f"{API}/{email['id']}/publish", json={})).status_code == 422
     await client.put(f"{API}/{email['id']}", json={"subject": "Novedades de octubre"})
+    _approve(repo, email["id"])
     assert (await client.post(f"{API}/{email['id']}/publish", json={})).status_code == 200
 
 
 @pytest.mark.asyncio
 async def test_publish_rejects_future_date_and_bad_url(client, repo):
     body = await _create(client)
+    _approve(repo, body["id"])
     assert (await client.post(f"{API}/{body['id']}/publish", json={"publishedAt": FUTURE})).status_code == 422
     assert (await client.post(f"{API}/{body['id']}/publish", json={"externalUrl": "not a url"})).status_code == 422
 
@@ -340,6 +351,7 @@ async def test_adapt_ignores_stale_job(client, repo, adapt_env):
 @pytest.mark.asyncio
 async def test_adapt_rejects_published_and_thin_source(client, repo, adapt_env):
     body = await _create(client)
+    _approve(repo, body["id"])
     await client.post(f"{API}/{body['id']}/publish", json={})
     assert (await client.post(f"{API}/{body['id']}/adapt", json={})).status_code == 409
 

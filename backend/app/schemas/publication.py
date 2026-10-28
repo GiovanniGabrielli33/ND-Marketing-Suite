@@ -10,8 +10,9 @@ Lifecycle:  draft ──schedule──▶ scheduled ──publish──▶ publi
               ▲                     │  └────────────▶ failed
               └────unschedule───────┘
 
-`approvalStatus` is a placeholder for the approval workflow (RF-MKT-10,
-Hito 5); until then every publication is "not_required".
+Publishing requires the content to be approved (`review`, RF-MKT-05).
+`approvalStatus` is a legacy placeholder kept for old documents; the roles of
+the approval workflow (RF-MKT-10, Hito 5) will build on `review`.
 """
 from __future__ import annotations
 
@@ -22,6 +23,7 @@ from typing import List, Optional
 from pydantic import BaseModel, Field, HttpUrl, field_validator, model_validator
 
 from app.schemas.common import FirestoreDocOut
+from app.schemas.review import ReviewOut
 
 MAX_HISTORY = 100
 
@@ -179,6 +181,7 @@ class PublicationOut(FirestoreDocOut):
     campaignItemId: Optional[str] = None
     history:        List[PublicationEvent] = []
     adaptJobId:     Optional[str] = None
+    review:         Optional[ReviewOut] = None   # RF-MKT-05, derived on read
     # Derived on read
     characterCount: int = 0
     characterLimit: Optional[int] = None

@@ -4,6 +4,7 @@ Assets router — generate and manage marketing assets.
 Endpoints:
   GET    /assets                           — list user's assets
   GET    /assets/{asset_id}               — get one asset
+  PUT    /assets/{asset_id}/content       — RF-MKT-05: edit the generated text (HTML or posts)
   DELETE /assets/{asset_id}               — delete asset
   GET    /assets/{asset_id}/download      — download as PDF (rendered on demand)
   POST   /assets/generate                          — RF-MKT-01: article / newsletter /
@@ -17,6 +18,7 @@ Endpoints:
 from __future__ import annotations
 
 import io
+import json
 import logging
 from typing import Optional
 from urllib.parse import quote
@@ -27,13 +29,13 @@ from fastapi.responses import RedirectResponse, StreamingResponse
 
 from app.dependencies.auth import CurrentUser, get_current_user
 from app.schemas.asset import (
-    AssetOut, AssetListResponse,
+    AssetOut, AssetListResponse, AssetContentUpdate,
     GenerateOnePagerRequest, GenerateWhitepaperRequest,
     GenerateSocialPostsRequest, GenerateInfographicRequest, GenerateAssetRequest,
 )
 from app.schemas.job import JobAccepted
-from app.services.firestore_service import assets_repo, jobs_repo, books_repo
-from app.services import content_agents
+from app.services.firestore_service import assets_repo, jobs_repo, books_repo, now_utc
+from app.services import content_agents, review
 from app.services.storage_service import storage_service
 from app.workers.tasks.asset_tasks import (
     task_generate_content_asset,
@@ -80,7 +82,7 @@ async def list_assets(
         order_direction="DESCENDING", limit=limit, offset=offset,
     )
     total = await assets_repo.count(filters=[("userId", "==", user.sub)])
-    return AssetListResponse(items=assets, total=total)
+    return AssetListResponse(items=[review.with_review("asset", a) for a in assets], total=total)
 
 
 # ── Get one ───────────────────────────────────────────────────────────────────
@@ -93,7 +95,63 @@ async def get_asset(
     if not asset:
         raise HTTPException(status_code=404, detail="Asset not found.")
     _assert_owner(asset, user)
-    return asset
+    return review.with_review("asset", asset)
+
+
+# ── Edit the generated text (RF-MKT-05) ───────────────────────────────────────
+_HTML_TYPES = {"article", "newsletter", "one_pager", "whitepaper"}
+
+
+def _edited_posts(stored: str, edits) -> str:
+    try:
+        posts = json.loads(stored or "[]")
+    except ValueError:
+        posts = None
+    if not isinstance(posts, list):
+        raise HTTPException(status_code=422, detail="Las publicaciones guardadas no tienen un formato editable.")
+    by_platform = {str(p.get("platform", "")).lower(): p for p in posts if isinstance(p, dict)}
+    for edit in edits:
+        post = by_platform.get(edit.platform.lower())
+        if post is None:
+            raise HTTPException(status_code=422, detail=f"No hay un post de {edit.platform} en este asset.")
+        text = edit.content.strip()
+        if not text:
+            raise HTTPException(status_code=422, detail=f"El post de {edit.platform} no puede quedar vacío.")
+        post["content"] = text
+        post["characterCount"] = len(text)
+    return json.dumps(posts, ensure_ascii=False)
+
+
+@router.put("/assets/{asset_id}/content", response_model=AssetOut)
+async def update_asset_content(
+    asset_id: str,
+    body:     AssetContentUpdate,
+    user:     CurrentUser = Depends(get_current_user),
+):
+    asset = await assets_repo.get(asset_id)
+    if not asset:
+        raise HTTPException(status_code=404, detail="Asset not found.")
+    _assert_owner(asset, user)
+    if asset.get("status") != "ready":
+        raise HTTPException(status_code=409, detail="El asset todavía no está listo para editarse.")
+
+    changes = {}
+    if body.title is not None:
+        changes["title"] = " ".join(body.title.split())
+    if body.content is not None:
+        if asset.get("type") not in _HTML_TYPES:
+            raise HTTPException(status_code=422, detail="Este tipo de asset no se edita como documento.")
+        if not body.content.strip():
+            raise HTTPException(status_code=422, detail="El contenido no puede quedar vacío.")
+        changes["content"] = body.content
+    if body.posts is not None:
+        if asset.get("type") != "social_post":
+            raise HTTPException(status_code=422, detail="Solo los posts sociales se editan por plataforma.")
+        changes["content"] = _edited_posts(asset.get("content"), body.posts)
+
+    # Editing changes the content hash, so an earlier approval no longer applies (review.py).
+    updated = await assets_repo.update(asset_id, {**changes, "editedAt": now_utc()})
+    return review.with_review("asset", updated)
 
 
 # ── Delete ────────────────────────────────────────────────────────────────────

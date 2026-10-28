@@ -32,6 +32,7 @@ from app.schemas.book import (
     GenerateChaptersRequest, GenerateContentRequest, RefineContentRequest,
 )
 from app.schemas.job import JobAccepted
+from app.services import review
 from app.services.firestore_service import books_repo, jobs_repo
 from app.workers.tasks.content_tasks import (
     task_generate_chapters,
@@ -200,7 +201,7 @@ async def list_chapters(
     """Return the chapters for a book as a flat list (used by the frontend
     after chapter-generation jobs complete and by the chapter editor)."""
     await _get_book_for_user(book_id, user.sub)  # verify ownership
-    return await books_repo.get_chapters(book_id)
+    return [review.with_review("chapter", c) for c in await books_repo.get_chapters(book_id)]
 
 
 @router.post("/{book_id}/chapters", response_model=dict, status_code=201)
@@ -392,4 +393,4 @@ async def save_chapter_content(
         await books_repo.mark_generated_if_complete(book_id)
     except Exception:
         logger.warning("Could not refresh status of book %s", book_id, exc_info=True)
-    return updated
+    return review.with_review("chapter", updated)

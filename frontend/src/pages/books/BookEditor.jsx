@@ -54,39 +54,8 @@ import Button from "@/components/ui/Button";
 import Badge from "@/components/ui/Badge";
 import { Spinner } from "@/components/ui/Spinner";
 import Modal from "@/components/ui/Modal";
-
-// ── TipTap toolbar ────────────────────────────────────────────────────────────
-function EditorToolbar({ editor }) {
-  if (!editor) return null;
-  const btn = (active, onClick, children, title) => (
-    <button
-      title={title}
-      onClick={onClick}
-      className={`p-1.5 rounded text-sm transition-colors ${
-        active ? "bg-primary-100 text-primary-700" : "text-gray-500 hover:bg-gray-100"
-      }`}
-    >
-      {children}
-    </button>
-  );
-
-  return (
-    <div className="flex flex-wrap items-center gap-0.5 px-3 py-2 border-b border-gray-100 bg-gray-50 rounded-t-xl">
-      {btn(editor.isActive("bold"), () => editor.chain().focus().toggleBold().run(), <b>B</b>, "Bold")}
-      {btn(editor.isActive("italic"), () => editor.chain().focus().toggleItalic().run(), <i>I</i>, "Italic")}
-      {btn(editor.isActive("heading", { level: 1 }), () => editor.chain().focus().toggleHeading({ level: 1 }).run(), "H1", "Heading 1")}
-      {btn(editor.isActive("heading", { level: 2 }), () => editor.chain().focus().toggleHeading({ level: 2 }).run(), "H2", "Heading 2")}
-      {btn(editor.isActive("heading", { level: 3 }), () => editor.chain().focus().toggleHeading({ level: 3 }).run(), "H3", "Heading 3")}
-      <div className="w-px h-5 bg-gray-200 mx-1" />
-      {btn(editor.isActive("bulletList"), () => editor.chain().focus().toggleBulletList().run(), "• List", "Bullet list")}
-      {btn(editor.isActive("orderedList"), () => editor.chain().focus().toggleOrderedList().run(), "1. List", "Numbered list")}
-      {btn(editor.isActive("blockquote"), () => editor.chain().focus().toggleBlockquote().run(), '" "', "Blockquote")}
-      <div className="w-px h-5 bg-gray-200 mx-1" />
-      {btn(false, () => editor.chain().focus().undo().run(), "↩", "Undo")}
-      {btn(false, () => editor.chain().focus().redo().run(), "↪", "Redo")}
-    </div>
-  );
-}
+import EditorToolbar from "@/components/editor/EditorToolbar";
+import ReviewBar, { ReviewDot } from "@/components/review/ReviewBar";
 
 // ── Chapter TOC panel ─────────────────────────────────────────────────────────
 // Version groups shown in the TOC: the original book, each translation (RF-MKT-09)
@@ -117,9 +86,16 @@ const displayTitle = (ch) => {
 
 function ChapterTOC({ chapters, activeId, onSelect, versionGroups, groupFilter, onGroupFilterChange }) {
   // Each language is its own numbered section (Original 1..n, English 1..n, …)
+  // RF-MKT-05: optionally hide the chapters that are already approved.
+  const [onlyUnapproved, setOnlyUnapproved] = useState(false);
+  const unapproved = chapters.filter((c) => c.review?.status !== "approved").length;
   const groupKeys = groupFilter === "all" ? versionGroups : [groupFilter];
   const groups = groupKeys
-    .map((key) => ({ key, items: chapters.filter((c) => chapterGroup(c) === key) }))
+    .map((key) => ({
+      key,
+      all: chapters.filter((c) => chapterGroup(c) === key),
+    }))
+    .map((g) => ({ ...g, items: g.all.filter((c) => !onlyUnapproved || c.review?.status !== "approved") }))
     .filter((g) => g.items.length > 0);
   const showGroupHeaders = groups.length > 1;
 
@@ -140,8 +116,16 @@ function ChapterTOC({ chapters, activeId, onSelect, versionGroups, groupFilter, 
             ))}
           </select>
         )}
+        <label className="flex items-center gap-2 text-xs text-gray-500 cursor-pointer select-none">
+          <input type="checkbox" checked={onlyUnapproved} onChange={(e) => setOnlyUnapproved(e.target.checked)}
+            className="rounded border-gray-300 text-primary-600 focus:ring-primary-500" />
+          Solo sin aprobar ({unapproved})
+        </label>
       </div>
       <div className="flex-1 overflow-y-auto py-2">
+        {groups.length === 0 && (
+          <p className="px-4 py-6 text-xs text-gray-400 text-center">Todos los capítulos están aprobados.</p>
+        )}
         {groups.map(({ key, items }) => (
           <div key={key} className="mb-2">
             {showGroupHeaders && (
@@ -150,7 +134,7 @@ function ChapterTOC({ chapters, activeId, onSelect, versionGroups, groupFilter, 
               </p>
             )}
             <ul>
-              {items.map((ch, idx) => (
+              {items.map((ch) => (
                 <li key={ch.id}>
                   <button
                     onClick={() => onSelect(ch.id)}
@@ -160,8 +144,11 @@ function ChapterTOC({ chapters, activeId, onSelect, versionGroups, groupFilter, 
                         : "text-gray-600 hover:bg-gray-50 border-l-2 border-transparent"
                     }`}
                   >
-                    <span className="flex-shrink-0 mt-0.5 text-xs font-bold text-gray-400 w-5">{idx + 1}.</span>
-                    <span className="text-sm leading-snug line-clamp-2">{displayTitle(ch)}</span>
+                    <span className="flex-shrink-0 mt-0.5 text-xs font-bold text-gray-400 w-5">
+                      {groups.find((g) => g.key === key).all.indexOf(ch) + 1}.
+                    </span>
+                    <span className="text-sm leading-snug line-clamp-2 flex-1">{displayTitle(ch)}</span>
+                    <span className="mt-1.5"><ReviewDot review={ch.review} /></span>
                   </button>
                 </li>
               ))}
@@ -1064,6 +1051,17 @@ export default function BookEditor() {
             <h2 className="text-2xl font-bold text-gray-900 mt-1 max-w-3xl mx-auto">
               {displayTitle(activeChapter)}
             </h2>
+            {/* RF-MKT-05: approve / reject this chapter before it is published */}
+            <ReviewBar
+              className="max-w-3xl mx-auto mt-3"
+              kind="chapter"
+              id={activeChapterId}
+              bookId={bookId}
+              review={activeChapter.review}
+              disabled={!activeChapter.content && !isDirty}
+              beforeDecide={isDirty ? () => saveCurrentChapter(true) : undefined}
+              onChanged={() => queryClient.invalidateQueries({ queryKey: ["chapters", bookId] })}
+            />
           </div>
         )}
 

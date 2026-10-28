@@ -15,7 +15,7 @@ import toast from "react-hot-toast";
 import clsx from "clsx";
 import {
   FileText, Download, Trash2, Wand2, Image, Share2, Layers, Loader2, Plus,
-  Newspaper, Mail, Eye, Copy, AlertCircle, BookOpen, Lightbulb,
+  Newspaper, Mail, Eye, Copy, AlertCircle, BookOpen, Lightbulb, Pencil,
 } from "lucide-react";
 
 import { assetsApi, booksApi, getErrorMessage, getBlobErrorMessage } from "@/api/axios";
@@ -25,6 +25,8 @@ import Badge from "@/components/ui/Badge";
 import { Spinner } from "@/components/ui/Spinner";
 import Modal from "@/components/ui/Modal";
 import TagInput from "@/components/ui/TagInput";
+import ReviewBar, { ReviewBadge } from "@/components/review/ReviewBar";
+import { DocumentEditor, PostsEditor } from "./AssetEditors";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 // `brief`: can be generated from a free brief (not only from a book).
@@ -320,9 +322,14 @@ function parseJson(text, fallback) {
   try { return JSON.parse(text || ""); } catch { return fallback; }
 }
 
-function PreviewModal({ asset, onClose, onDownload }) {
+function PreviewModal({ asset, onClose, onDownload, onUpdated }) {
+  const [editing, setEditing] = useState(false);
+  useEffect(() => { setEditing(false); }, [asset?.id]);
   if (!asset) return null;
   const isDoc = DOCUMENT_TYPES.includes(asset.type);
+  const posts = asset.type === "social_post" ? parseJson(asset.content, []) : null;
+  const editable = isDoc || (Array.isArray(posts) && posts.length > 0);
+  const saved = (updated) => { setEditing(false); onUpdated(updated); };
 
   const copy = async (text) => {
     try { await navigator.clipboard.writeText(text); toast.success("Copiado"); }
@@ -330,7 +337,11 @@ function PreviewModal({ asset, onClose, onDownload }) {
   };
 
   let body;
-  if (isDoc) {
+  if (editing && isDoc) {
+    body = <DocumentEditor asset={asset} onSaved={saved} onCancel={() => setEditing(false)} />;
+  } else if (editing) {
+    body = <PostsEditor asset={asset} posts={posts} onSaved={saved} onCancel={() => setEditing(false)} />;
+  } else if (isDoc) {
     // Sandboxed iframe: the HTML comes from the model, so no scripts may run.
     const doc = `<!doctype html><html><head><meta charset="utf-8"><style>
       body{font-family:system-ui,sans-serif;color:#111827;line-height:1.6;padding:8px 18px;font-size:14px}
@@ -338,7 +349,6 @@ function PreviewModal({ asset, onClose, onDownload }) {
     </style></head><body>${asset.content || ""}</body></html>`;
     body = <iframe title="Vista previa" sandbox="" srcDoc={doc} className="w-full h-[60vh] border border-gray-100 rounded-lg bg-white" />;
   } else if (asset.type === "social_post") {
-    const posts = parseJson(asset.content, []);
     body = (
       <div className="space-y-3 max-h-[60vh] overflow-y-auto">
         {(Array.isArray(posts) ? posts : []).map((p, i) => (
@@ -380,8 +390,16 @@ function PreviewModal({ asset, onClose, onDownload }) {
 
   return (
     <Modal open onClose={onClose} title={asset.title || ASSET_TYPES[asset.type]?.label} maxWidth="2xl">
+      {/* RF-MKT-05: review before the asset is used in a publication */}
+      <ReviewBar className="mb-3" kind="asset" id={asset.id} review={asset.review} disabled={editing}
+        onChanged={(review) => onUpdated({ ...asset, review })} />
       {body}
-      <div className="flex justify-end gap-2 pt-4">
+      {!editing && <div className="flex justify-end gap-2 pt-4">
+        {editable && (
+          <Button variant="secondary" size="sm" onClick={() => setEditing(true)} icon={<Pencil size={13} />}>
+            Editar
+          </Button>
+        )}
         {isDoc && (
           <Button variant="secondary" size="sm" onClick={() => copy(asset.content || "")} icon={<Copy size={13} />}>
             Copiar HTML
@@ -390,7 +408,7 @@ function PreviewModal({ asset, onClose, onDownload }) {
         <Button variant="primary" size="sm" onClick={() => onDownload(asset)} icon={<Download size={13} />}>
           Descargar PDF
         </Button>
-      </div>
+      </div>}
     </Modal>
   );
 }
@@ -418,6 +436,7 @@ function AssetCard({ asset, onDelete, onPreview, onDownload, downloading }) {
         </div>
         <Badge status={STATUS_VARIANT[status] ?? "default"} label={STATUS_LABEL[status] ?? status} />
       </div>
+      {status === "ready" && <ReviewBadge review={asset.review} className="self-start" />}
 
       {working && (
         <div className="flex items-center gap-2 text-xs text-teal-600">
@@ -579,7 +598,8 @@ export default function AssetList() {
         />
       )}
 
-      <PreviewModal asset={previewing} onClose={() => setPreviewing(null)} onDownload={download} />
+      <PreviewModal asset={previewing} onClose={() => setPreviewing(null)} onDownload={download}
+        onUpdated={(updated) => { setPreviewing(updated); qc.invalidateQueries({ queryKey: ["assets"] }); }} />
 
       <Modal open={Boolean(deleting)} onClose={() => setDeleting(null)} title="Eliminar contenido">
         <p className="text-sm text-gray-600 mb-5">

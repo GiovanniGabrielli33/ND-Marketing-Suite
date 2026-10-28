@@ -16,6 +16,7 @@ import {
 
 import { publicationsApi, getErrorMessage, getBlobErrorMessage } from '@/api/axios'
 import { useJobPolling } from '@/hooks/useJobPolling'
+import ReviewBar from '@/components/review/ReviewBar'
 import Button from '@/components/ui/Button'
 import Modal from '@/components/ui/Modal'
 import { Spinner } from '@/components/ui/Spinner'
@@ -172,6 +173,7 @@ export default function PublicationDetail() {
   const doc = isDocument(pub.channel)
   const overLimit = channel.limit && form.content.length > channel.limit
   const emptyContent = !form.content.trim()
+  const approved = pub.review?.status === 'approved'
 
   return (
     <div className="p-6 max-w-6xl mx-auto">
@@ -196,6 +198,16 @@ export default function PublicationDetail() {
           Eliminar
         </Button>
       </div>
+
+      {/* RF-MKT-05: the content must be approved before it is published */}
+      {!published && (
+        <ReviewBar
+          className="mb-4" kind="publication" id={id} review={pub.review}
+          disabled={emptyContent || generating}
+          beforeDecide={dirty ? async () => { const { data } = await saveMut.mutateAsync(); return data } : undefined}
+          onChanged={(review) => { applyServer({ ...qc.getQueryData(['publication', id]), review }) }}
+        />
+      )}
 
       {pub.status === 'failed' && pub.error && (
         <div className="mb-4 rounded-xl bg-red-50 text-red-700 text-sm px-4 py-2">Falló la publicación: {pub.error}</div>
@@ -361,11 +373,13 @@ export default function PublicationDetail() {
               <>
                 <input className={inputCls} type="url" value={publishUrl} onChange={(e) => setPublishUrl(e.target.value)}
                   placeholder="Link donde quedó publicada (opcional)" />
-                <Button variant="primary" size="sm" className="w-full" disabled={!pub.content || dirty}
+                <Button variant="primary" size="sm" className="w-full" disabled={!pub.content || dirty || !approved}
                   isLoading={publishMut.isPending} onClick={() => publishMut.mutate()}>
                   Marcar como publicada
                 </Button>
-                <p className="text-xs text-gray-400">Después de publicarla ya no se puede editar.</p>
+                <p className="text-xs text-gray-400">
+                  {approved ? 'Después de publicarla ya no se puede editar.' : 'Primero aprueba el contenido (arriba).'}
+                </p>
               </>
             )}
           </Card>

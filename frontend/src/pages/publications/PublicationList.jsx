@@ -11,6 +11,7 @@ import { publicationsApi } from '@/api/axios'
 import Button from '@/components/ui/Button'
 import { Spinner } from '@/components/ui/Spinner'
 import NewPublicationModal from './NewPublicationModal'
+import { ReviewBadge } from '@/components/review/ReviewBar'
 import { ChannelIcon, StatusBadge } from './PublicationBits'
 import { CHANNELS, CHANNEL_KEYS, SOURCE_LABEL, STATUS, STATUS_KEYS, whenLabel } from './publicationUtils'
 
@@ -34,6 +35,7 @@ function Row({ p }) {
           {p.content ? (limit ? `${p.characterCount} / ${limit} car.` : `${p.characterCount.toLocaleString('es-CL')} car.`) : 'Sin contenido'}
         </p>
       </div>
+      {p.status !== 'published' && <ReviewBadge review={p.review} className="hidden md:inline-flex flex-shrink-0" />}
       <StatusBadge status={p.status} className="flex-shrink-0" />
     </Link>
   )
