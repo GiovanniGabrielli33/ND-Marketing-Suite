@@ -120,7 +120,9 @@ export default function CampaignFormModal({ open, onClose, campaign, onSaved }) 
             </Button>
           </div>
           {form.objectives.length === 0 && (
-            <p className="text-xs text-gray-400">Ej.: “Leads calificados — meta 120”. Puedes dejarlo vacío y completarlo después.</p>
+            <p className="text-xs text-gray-400">Ej.: “Leads calificados — meta 120”. Puedes dejarlo vacío y completarlo después.
+              Si la métrica es leads, impresiones, alcance, clics o interacciones, el valor actual se calcula solo
+              con la analítica de las publicaciones de la campaña.</p>
           )}
           <div className="space-y-2">
             {form.objectives.map((o, i) => (

@@ -47,7 +47,7 @@ function Section({ icon: Icon, title, actions, children }) {
 }
 
 // ── Objective row: "valor actual" is editable in place ────────────────────────
-function ObjectiveRow({ objective, saving, onSaveCurrent }) {
+function ObjectiveRow({ objective, campaignId, saving, onSaveCurrent }) {
   const [draft, setDraft] = useState(objective.currentValue ?? '')
   const ratio = objectiveProgress(objective)
   const hasTarget = objective.targetValue !== null && objective.targetValue !== undefined
@@ -69,8 +69,17 @@ function ObjectiveRow({ objective, saving, onSaveCurrent }) {
         <div className="min-w-0">
           <p className="text-sm text-gray-800">{objective.title}</p>
           {objective.metric && <p className="text-xs text-gray-400">{objective.metric}</p>}
+          {/* RF-MKT-11: the value comes from the analytics of the campaign's publications */}
+          {objective.autoTracked && (
+            <Link to={`/analytics?campaign=${campaignId}`} className="text-[11px] text-teal-600 hover:underline">
+              Automático desde la analítica
+            </Link>
+          )}
         </div>
         <div className="flex items-center gap-1.5 text-sm text-gray-500 flex-shrink-0">
+          {objective.autoTracked ? (
+            <span className="font-semibold text-gray-800 tabular-nums">{Number(objective.currentValue).toLocaleString('es-CL')}</span>
+          ) : (
           <input
             type="number" min="0" step="any" value={draft} disabled={saving}
             onChange={(e) => setDraft(e.target.value)}
@@ -79,6 +88,7 @@ function ObjectiveRow({ objective, saving, onSaveCurrent }) {
             aria-label={`Valor actual de ${objective.title}`}
             className="w-20 border border-gray-200 rounded-md px-2 py-1 text-sm text-right focus:outline-none focus:ring-2 focus:ring-primary-500"
           />
+          )}
           {hasTarget && <span>/ {objective.targetValue}</span>}
         </div>
       </div>
@@ -270,6 +280,7 @@ export default function CampaignDetail() {
                   // Remount when the server value changes so the input shows it.
                   key={`${o.id}-${o.currentValue ?? ''}`}
                   objective={o}
+                  campaignId={id}
                   saving={objectiveMut.isPending}
                   onSaveCurrent={(oid, value) => objectiveMut.mutate({ oid, value })}
                 />

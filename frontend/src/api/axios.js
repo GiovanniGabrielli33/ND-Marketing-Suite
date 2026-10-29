@@ -262,6 +262,19 @@ export const publicationsApi = {
 }
 
 // Content review (RF-MKT-05): kind = chapter | asset | publication
+// Content analytics (RF-MKT-11)
+export const analyticsApi = {
+  overview:       (params)          => api.get('/analytics/overview', { params }),
+  publication:    (id)              => api.get(`/analytics/publications/${id}`),
+  record:         (id, data)        => api.post(`/analytics/publications/${id}/metrics`, data),
+  deleteSnapshot: (id, snapshotId)  => api.delete(`/analytics/publications/${id}/metrics/${snapshotId}`),
+  template:       ()                => api.get('/analytics/import/template', { responseType: 'blob' }),
+  // FormData: let the browser set multipart/form-data with its boundary.
+  importCsv:      (formData, dryRun) => api.post('/analytics/import', formData, {
+    params: { dryRun }, headers: { 'Content-Type': 'multipart/form-data' }, timeout: 120_000,
+  }),
+}
+
 export const reviewsApi = {
   decide: (kind, id, data) => api.post(`/reviews/${kind}/${id}`, data),
 }

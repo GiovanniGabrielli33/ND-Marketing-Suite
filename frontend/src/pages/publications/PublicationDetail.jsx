@@ -4,6 +4,7 @@
  *     with a sandboxed preview, email with subject + preheader)
  *   - generate / regenerate it with AI from its source (async job)
  *   - schedule it, export it for manual publishing, record it as published
+ *   - once published, record its performance (RF-MKT-11)
  */
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
@@ -17,6 +18,7 @@ import {
 import { publicationsApi, getErrorMessage, getBlobErrorMessage } from '@/api/axios'
 import { useJobPolling } from '@/hooks/useJobPolling'
 import ReviewBar from '@/components/review/ReviewBar'
+import PublicationMetrics from '@/pages/analytics/PublicationMetrics'
 import Button from '@/components/ui/Button'
 import Modal from '@/components/ui/Modal'
 import { Spinner } from '@/components/ui/Spinner'
@@ -303,6 +305,9 @@ export default function PublicationDetail() {
 
         {/* Side panel */}
         <div className="space-y-4">
+          {/* RF-MKT-11: performance of the published piece */}
+          {published && <PublicationMetrics publicationId={id} />}
+
           {!published && (
             <Card icon={Sparkles} title="Generar con IA">
               <p className="text-xs text-gray-500">
