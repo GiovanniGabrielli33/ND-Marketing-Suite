@@ -22,6 +22,7 @@ from typing import List, Optional
 
 from pydantic import BaseModel, Field, HttpUrl, field_validator, model_validator
 
+from app.schemas.analytics import MetricsSnapshot
 from app.schemas.common import FirestoreDocOut
 from app.schemas.review import ReviewOut
 
@@ -182,6 +183,7 @@ class PublicationOut(FirestoreDocOut):
     history:        List[PublicationEvent] = []
     adaptJobId:     Optional[str] = None
     review:         Optional[ReviewOut] = None   # RF-MKT-05, derived on read
+    metrics:        Optional[MetricsSnapshot] = None   # RF-MKT-11, latest snapshot
     # Derived on read
     characterCount: int = 0
     characterLimit: Optional[int] = None

@@ -51,6 +51,12 @@ class CampaignObjective(BaseModel):
         return v.strip() if isinstance(v, str) else v
 
 
+class CampaignObjectiveOut(CampaignObjective):
+    """RF-MKT-11: `autoTracked` = currentValue comes from the content analytics."""
+    autoTracked:   bool = False
+    trackedMetric: Optional[str] = None     # analytics counter the metric maps to, if any
+
+
 # ── Milestones (cronograma) ───────────────────────────────────────────────────
 class CampaignMilestone(BaseModel):
     id:      Optional[str] = None
@@ -152,7 +158,7 @@ class CampaignOut(FirestoreDocOut):
     startDate:   Optional[date] = None
     endDate:     Optional[date] = None
     channels:    List[str] = []
-    objectives:  List[CampaignObjective] = []
+    objectives:  List[CampaignObjectiveOut] = []
     milestones:  List[CampaignMilestone] = []
     items:       List[CampaignItem] = []
     # Derived on read (see routers/campaigns.py::_with_progress)

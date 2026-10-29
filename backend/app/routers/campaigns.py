@@ -8,9 +8,15 @@
   POST   /campaigns/{id}/items                     associate a book / chapter / asset
   DELETE /campaigns/{id}/items/{item_id}           remove an association
   PATCH  /campaigns/{id}/milestones/{milestone_id} mark a milestone done / not done
+
+RF-MKT-11: an objective whose metric is a counter the analytics measure
+("Leads", "Impresiones", "Clics"…) gets its `currentValue` from the figures of
+the campaign's published pieces, once at least one of them has been measured
+(`autoTracked: true`). Ratios ("Tasa de interacción") stay manual.
 """
 from __future__ import annotations
 
+import logging
 from datetime import date, datetime, timezone
 from typing import Any, Dict, List, Optional
 
@@ -23,8 +29,9 @@ from app.schemas.campaign import (
     CampaignCreate, CampaignItemCreate, CampaignItemType, CampaignListResponse,
     CampaignMilestone, CampaignOut, CampaignUpdate, MilestoneToggle, _check_window,
 )
+from app.services import analytics
 from app.services.firestore_service import (
-    assets_repo, books_repo, campaigns_repo, new_id,
+    assets_repo, books_repo, campaigns_repo, new_id, publications_repo,
 )
 
 router = APIRouter(prefix="/campaigns", tags=["Campaigns"])
@@ -34,15 +41,38 @@ _NOT_NULLABLE = ("name", "status", "channels", "objectives", "milestones")
 
 
 # ── Helpers ───────────────────────────────────────────────────────────────────
-def _with_progress(doc: Dict[str, Any]) -> Dict[str, Any]:
-    """Add derived read-only fields (progress, item count) to a stored campaign."""
+def _with_progress(doc: Dict[str, Any], performance: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+    """Add derived read-only fields (progress, item count, tracked objectives) to a stored campaign."""
     milestones = doc.get("milestones") or []
     done = sum(1 for m in milestones if m.get("done"))
     return {
         **doc,
+        "objectives": analytics.track_objectives(doc.get("objectives") or [], performance),
         "milestoneProgress": (done / len(milestones)) if milestones else 0.0,
         "itemCount": len(doc.get("items") or []),
     }
+
+
+async def _performance(user: CurrentUser) -> Dict[str, Dict[str, Any]]:
+    """Analytics totals of the user's published pieces, by campaign (RF-MKT-11).
+
+    Best-effort: the campaign pages must keep working if this read fails, so an
+    error only means the objectives keep their manual values.
+    """
+    try:
+        pubs = await publications_repo.list(filters=[("userId", "==", user.sub)], limit=1000)
+    except Exception:  # noqa: BLE001
+        logging.getLogger(__name__).exception("campaign analytics lookup failed; objectives stay manual")
+        return {}
+    by_campaign: Dict[str, List[Dict[str, Any]]] = {}
+    for p in analytics.filter_publications(pubs):
+        if p.get("campaignId"):
+            by_campaign.setdefault(p["campaignId"], []).append(p)
+    return {cid: analytics.totals(items) for cid, items in by_campaign.items()}
+
+
+async def _present(doc: Dict[str, Any], user: CurrentUser) -> Dict[str, Any]:
+    return _with_progress(doc, (await _performance(user)).get(doc.get("id")))
 
 
 def _stamp_ids(entries: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
@@ -143,7 +173,10 @@ async def list_campaigns(
         ]
     docs.sort(key=_sort_key, reverse=True)
     page = docs[offset: offset + limit]
-    return CampaignListResponse(items=[_with_progress(d) for d in page], total=len(docs))
+    performance = await _performance(user) if page else {}
+    return CampaignListResponse(
+        items=[_with_progress(d, performance.get(d.get("id"))) for d in page], total=len(docs),
+    )
 
 
 # ── Create ────────────────────────────────────────────────────────────────────
@@ -158,7 +191,7 @@ async def create_campaign(
     data["items"] = []
     data["userId"] = user.sub
     created = await campaigns_repo.create(data)
-    return _with_progress(created)
+    return await _present(created, user)
 
 
 # ── Get one ───────────────────────────────────────────────────────────────────
@@ -167,7 +200,7 @@ async def get_campaign(
     campaign_id: str,
     user:        CurrentUser = Depends(get_current_user),
 ):
-    return _with_progress(await _get_campaign_for_user(campaign_id, user))
+    return await _present(await _get_campaign_for_user(campaign_id, user), user)
 
 
 # ── Update ────────────────────────────────────────────────────────────────────
@@ -197,8 +230,8 @@ async def update_campaign(
     )
 
     if not changes:
-        return _with_progress(current)
-    return _with_progress(await campaigns_repo.update(campaign_id, changes))
+        return await _present(current, user)
+    return await _present(await campaigns_repo.update(campaign_id, changes), user)
 
 
 # ── Delete ────────────────────────────────────────────────────────────────────
@@ -243,7 +276,7 @@ async def add_campaign_item(
         "scheduledDate": body.scheduledDate.isoformat() if body.scheduledDate else None,
         **resolved,
     })
-    return _with_progress(await campaigns_repo.update(campaign_id, {"items": items}))
+    return await _present(await campaigns_repo.update(campaign_id, {"items": items}), user)
 
 
 @router.delete("/{campaign_id}/items/{item_id}", response_model=CampaignOut)
@@ -257,7 +290,7 @@ async def remove_campaign_item(
     remaining = [i for i in items if i.get("id") != item_id]
     if len(remaining) == len(items):
         raise HTTPException(status_code=404, detail="Item not found in this campaign.")
-    return _with_progress(await campaigns_repo.update(campaign_id, {"items": remaining}))
+    return await _present(await campaigns_repo.update(campaign_id, {"items": remaining}), user)
 
 
 # ── Milestones ────────────────────────────────────────────────────────────────
@@ -273,4 +306,4 @@ async def toggle_milestone(
     if not any(m.get("id") == milestone_id for m in milestones):
         raise HTTPException(status_code=404, detail="Milestone not found.")
     updated = [{**m, "done": body.done} if m.get("id") == milestone_id else m for m in milestones]
-    return _with_progress(await campaigns_repo.update(campaign_id, {"milestones": updated}))
+    return await _present(await campaigns_repo.update(campaign_id, {"milestones": updated}), user)
