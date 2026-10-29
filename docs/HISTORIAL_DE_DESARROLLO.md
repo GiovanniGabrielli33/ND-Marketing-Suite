@@ -27,6 +27,8 @@ Cliente: NoonDalton (Product Owner: Max Kreimerman). Alcance de este repositorio
 - **RF-02 Personalización por segmento** (28-sep al 05-oct). Variantes por industria, tamaño de empresa y cargo, hasta 5 segmentos por pedido. Se ajustó con 4 rondas de prueba con el modelo real el 05-oct (de 1,6 % a 61 % de oraciones adaptadas, con citas, enlaces y fechas protegidos). Limitación conocida: las variantes son borradores asistidos por IA y requieren revisión humana.
 - **RF-12 Gestión de campañas** (05 al 14-oct). Campañas con objetivos numéricos, cronograma de hitos y contenido asociado (libros, capítulos, variantes y assets). API `/api/v1/campaigns` con 24 pruebas; flujo completo probado en la app real el 06-oct.
 
+- **RF-11 Analítica de contenido** (28-oct, Hito 5). Métricas de desempeño de lo publicado: alcance (impresiones, alcance), interacción (clics, me gusta, comentarios, compartidos, con tasa de interacción y CTR) y leads. Como la app no publica sola en las redes (RF-08), las cifras se registran por publicación —a mano o importando el CSV que exportan las redes, asociando cada fila por id o por URL— y cada registro queda con su fecha para ver la evolución. Página *Analítica* con totales, evolución por día/semana/mes, desglose por canal y por campaña, ranking y publicadas sin métricas. Los objetivos de campaña (RF-12) cuya métrica es leads, impresiones, alcance, clics o interacciones toman su valor actual de la analítica. API `/api/v1/analytics`; 44 pruebas de la lógica de cálculo y 22 de los endpoints.
+
 ## Correcciones y robustez (06 al 08-oct)
 
 - Deduplicación de jobs en tareas de generación, traducción y personalización.

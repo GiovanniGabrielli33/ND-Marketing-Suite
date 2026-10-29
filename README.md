@@ -204,6 +204,7 @@ Key endpoint groups:
 | `/api/v1/reports` | KPI overview + per-book stats + Excel export |
 | `/api/v1/settings` | Org-level config (LLM model, CRM, social) |
 | `/api/v1/analysis` | SEO scoring, AI-detection, originality check |
+| `/api/v1/analytics` | Performance of published content (RF-MKT-11): metrics per publication, overview by channel / campaign / period, CSV import |
 | `/api/v1/jobs/{id}` | Poll async job status and progress |
 
 ### Authentication
