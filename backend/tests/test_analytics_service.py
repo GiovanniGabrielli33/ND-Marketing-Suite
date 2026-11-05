@@ -216,7 +216,7 @@ def test_parse_row_errors():
 @pytest.mark.parametrize("data,msg", [
     (b"", "vac"), (b"nombre,apellido\nana,perez\n", "encabezado"),
     (b"x" * (an.MAX_IMPORT_BYTES + 1), "2 MB"),
-])
+], ids=["vacio", "sin-encabezado", "mas-de-2mb"])   # explicit ids: the 2 MB value must not end up in the test name
 def test_parse_file_errors(data, msg):
     with pytest.raises(an.ImportFileError, match=msg):
         an.parse_csv(data)
