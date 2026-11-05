@@ -281,6 +281,19 @@ export const libraryApi = {
     api.get(`/library/brand-assets/${id}/file`, { params: { download }, responseType: 'blob' }),
 }
 
+// Content analytics (RF-MKT-11)
+export const analyticsApi = {
+  summary:      (params)            => api.get('/analytics/summary', { params }),
+  getMetrics:   (id)                => api.get(`/analytics/publications/${id}/metrics`),
+  addMetrics:   (id, data)          => api.post(`/analytics/publications/${id}/metrics`, data),
+  deleteMetric: (id, metricId)      => api.delete(`/analytics/publications/${id}/metrics/${metricId}`),
+  // FormData: file + dryRun (+ publicationId, tz). Let the browser set the boundary.
+  importCsv:    (formData)          => api.post('/analytics/import', formData, {
+    headers: { 'Content-Type': 'multipart/form-data' }, timeout: 120_000,
+  }),
+  template:     ()                  => api.get('/analytics/import/template', { responseType: 'blob' }),
+}
+
 // Pipeline (v2 — Prospecting Agents)
 export const pipelineApi = {
   // Config

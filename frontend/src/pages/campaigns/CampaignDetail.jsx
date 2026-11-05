@@ -19,6 +19,7 @@ import { Spinner } from '@/components/ui/Spinner'
 import CampaignFormModal from './CampaignFormModal'
 import AddContentModal from './AddContentModal'
 import { StatusBadge, ProgressBar, inputCls } from './CampaignBits'
+import CampaignMetrics from '@/pages/analytics/CampaignMetrics'
 import {
   STATUS, STATUS_KEYS, ITEM_TYPE_LABEL,
   formatDate, formatRange, sortMilestones, milestoneState, milestoneCounts,
@@ -220,6 +221,8 @@ export default function CampaignDetail() {
 
         {campaign.description && <p className="text-sm text-gray-600 whitespace-pre-line">{campaign.description}</p>}
       </div>
+
+      <CampaignMetrics campaignId={campaign.id} />
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
         {/* Schedule */}
