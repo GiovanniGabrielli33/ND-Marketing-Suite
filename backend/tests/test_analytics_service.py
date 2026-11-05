@@ -240,6 +240,7 @@ def test_plan_matches_by_id_and_url_and_falls_back_from_platform_id():
     assert [r["status"] for r in plan.results] == ["imported", "imported"]
     assert plan.updates["p2"][0]["impressions"] == 20
     assert plan.updates["p1"][0]["source"] == "csv"
+    assert plan.results[0]["title"] == "Post"
 
 
 def test_plan_skips_with_reasons():

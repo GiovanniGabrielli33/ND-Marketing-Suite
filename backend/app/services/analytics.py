@@ -461,7 +461,8 @@ def plan_import(
             continue
         current = snaps.get(pid, pub.get("metrics") or [])
         snaps[pid], merged = merge_snapshot(current, row.values, measured_at, "csv")
-        results.append({"row": row.line, "status": "updated" if merged else "imported", "publicationId": pid})
+        results.append({"row": row.line, "status": "updated" if merged else "imported",
+                        "publicationId": pid, "title": title_of(pub) or None})
 
     return ImportPlan(updates=snaps, results=results)
 

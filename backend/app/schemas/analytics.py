@@ -144,6 +144,7 @@ class ImportRowResult(BaseModel):
     row:           int                 # 1-based line number in the file
     status:        ImportRowStatus
     publicationId: Optional[str] = None
+    title:         Optional[str] = None
     reason:        Optional[str] = None
 
 
