@@ -6,8 +6,11 @@ import { NavLink } from 'react-router-dom'
 import {
   LayoutDashboard, BookOpen, Briefcase, BarChart2,
   Settings, LogOut, ChevronLeft, ChevronRight, X,
-  Users, MessageSquare, Image, FileText, Megaphone, Send, Library, LineChart,
+  Users, MessageSquare, Image, FileText, Megaphone, Send, Library, LineChart, ClipboardCheck,
 } from 'lucide-react'
+import { useQuery } from '@tanstack/react-query'
+import { reviewsApi } from '@/api/axios'
+import { useReviewerProfile } from '@/components/review/ReviewBar'
 import { useAuth } from '@/hooks/useAuth'
 
 const NAV_ITEMS = [
@@ -17,6 +20,7 @@ const NAV_ITEMS = [
   { to: '/customers',  icon: Users,           label: 'Clientes' },
   { to: '/campaigns',  icon: Megaphone,       label: 'Campañas' },
   { to: '/publications', icon: Send,          label: 'Publicaciones' },
+  { to: '/reviews',    icon: ClipboardCheck,  label: 'Revisiones', badge: 'reviews' },
   { to: '/analytics',  icon: LineChart,       label: 'Analítica' },
   { to: '/library',    icon: Library,         label: 'Biblioteca' },
   { to: '/assets',     icon: Image,           label: 'Contenido IA' },
@@ -31,6 +35,15 @@ const BOTTOM_ITEMS = [
 
 export default function Sidebar({ collapsed, onToggle, mobileOpen, onMobileClose }) {
   const { user, logout } = useAuth()
+  // RF-MKT-10: how many pieces wait for this user's review / approval
+  const { data: profile } = useReviewerProfile()
+  const { data: todo } = useQuery({
+    queryKey: ['reviews', 'queue', 'todo'],
+    queryFn: () => reviewsApi.queue('todo').then((r) => r.data),
+    enabled: (profile?.queueStatuses ?? []).length > 0,
+    refetchInterval: 60_000,
+  })
+  const pendingReviews = todo?.total ?? 0
 
   const linkClass = ({ isActive }) =>
     `flex items-center gap-3 px-3 py-2.5 rounded-lg transition-colors text-sm font-medium
@@ -80,10 +93,20 @@ export default function Sidebar({ collapsed, onToggle, mobileOpen, onMobileClose
 
         {/* Main nav */}
         <nav className="flex-1 px-2 py-4 space-y-1 overflow-y-auto">
-          {NAV_ITEMS.map(({ to, icon: Icon, label }) => (
+          {NAV_ITEMS.map(({ to, icon: Icon, label, badge }) => (
             <NavLink key={to} to={to} className={linkClass} title={collapsed ? label : undefined}>
-              <Icon size={18} className="shrink-0" />
-              {!collapsed && <span>{label}</span>}
+              <span className="relative shrink-0">
+                <Icon size={18} />
+                {badge === 'reviews' && collapsed && pendingReviews > 0 && (
+                  <span className="absolute -top-1 -right-1 w-2 h-2 rounded-full bg-teal-400" />
+                )}
+              </span>
+              {!collapsed && <span className="flex-1">{label}</span>}
+              {!collapsed && badge === 'reviews' && pendingReviews > 0 && (
+                <span className="min-w-[20px] px-1.5 rounded-full bg-teal-500 text-white text-[11px] font-semibold text-center">
+                  {pendingReviews}
+                </span>
+              )}
             </NavLink>
           ))}
         </nav>
