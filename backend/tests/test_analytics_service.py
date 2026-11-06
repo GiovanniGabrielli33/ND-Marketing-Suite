@@ -271,6 +271,14 @@ def test_plan_forced_publication_takes_every_row():
     assert plan.updates["p1"][0]["measuredAt"] == datetime(2026, 11, 11, 15, tzinfo=timezone.utc)
 
 
+def test_plan_today_before_local_noon_is_not_future():
+    early = datetime(2026, 11, 20, 3, 30, tzinfo=timezone.utc)          # 00:30 en Santiago
+    _, rows = an.parse_csv(b"fecha_medicion,impressions\n2026-11-20,50\n2026-11-21,60\n")
+    plan = an.plan_import(rows, [pub("p1")], early, SCL, forced_publication_id="p1")
+    assert plan.results[0]["status"] == "imported" and plan.updates["p1"][0]["measuredAt"] == early
+    assert "futura" in plan.results[1]["reason"]
+
+
 def test_template_lists_only_published_pieces():
     text = an.template_csv([pub("p1", url="https://x.com/1", title="Hola; mundo"), pub("p2", status="draft")])
     assert text.startswith("﻿publicationId;url;canal;titulo;fecha_medicion")

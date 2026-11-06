@@ -415,6 +415,14 @@ class ImportPlan:
     results: List[Dict[str, Any]]
 
 
+def _measured_at(day: Optional[date], now: datetime, tz: tzinfo) -> datetime:
+    """A date-only measurement counts at local noon; today's never lands after `now`."""
+    if day is None:
+        return now
+    noon = datetime.combine(day, time(12), tz).astimezone(timezone.utc)
+    return min(noon, now) if day == now.astimezone(tz).date() else noon
+
+
 def plan_import(
     rows: List[ParsedRow],
     publications: Iterable[Dict[str, Any]],
@@ -453,8 +461,7 @@ def plan_import(
         if pub.get("status") != PUBLISHED:
             skip("la publicación aún no está publicada", pid)
             continue
-        measured_at = (datetime.combine(row.measured, time(12), tz).astimezone(timezone.utc)
-                       if row.measured else now)
+        measured_at = _measured_at(row.measured, now, tz)
         reason = check_measured_at(pub, measured_at, now)
         if reason:
             skip(reason, pid)
