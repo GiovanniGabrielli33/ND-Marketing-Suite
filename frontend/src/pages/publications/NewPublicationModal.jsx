@@ -24,7 +24,10 @@ const TABS = [
 
 const variantTag = (ch) => ch.segmentLabel || ch.language || null
 // RF-MKT-05: flag sources that were not approved yet (the publication itself is reviewed again).
-const reviewNote = (item) => ({ approved: ' · ✓ Aprobado', rejected: ' · Rechazado' }[item.review?.status] ?? ' · Sin aprobar')
+const reviewNote = (item) => ({
+  approved: ' · ✓ Aprobado', rejected: ' · Rechazado', in_review: ' · En revisión',
+  reviewed: ' · Revisado', changes_requested: ' · Cambios solicitados',
+}[item.review?.status] ?? ' · Sin aprobar')
 const Empty = ({ children }) => <p className="text-sm text-gray-400 py-6 text-center">{children}</p>
 
 function SourceRow({ type, id, title, meta, bookRef, selected, onSelect }) {

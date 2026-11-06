@@ -263,7 +263,11 @@ export const publicationsApi = {
 
 // Content review (RF-MKT-05): kind = chapter | asset | publication
 export const reviewsApi = {
-  decide: (kind, id, data) => api.post(`/reviews/${kind}/${id}`, data),
+  decide: (kind, id, data)   => api.post(`/reviews/${kind}/${id}`, data),
+  // RF-MKT-10: approval workflow with roles (redactor / revisor / aprobador)
+  me:     ()                 => api.get('/reviews/me'),
+  queue:  (scope = 'todo')   => api.get('/reviews/queue', { params: { scope } }),
+  get:    (kind, id, bookId) => api.get(`/reviews/${kind}/${id}`, { params: bookId ? { bookId } : {} }),
 }
 
 // Content library (RF-MKT-04)
