@@ -160,6 +160,10 @@ Services started:
 3. Create client: `nd-frontend` (public, redirect URI: `http://localhost:5173/*`)
 4. Create client: `nd-backend` (confidential)
 5. Create a test user with password
+6. Approval workflow (RF-MKT-10), optional: `powershell -ExecutionPolicy Bypass -File scripts\keycloak\roles_aprobacion.ps1`
+   creates the realm roles `redactor`, `revisor` and `aprobador` and one test user per role
+   (`rita.redactora`, `ruben.revisor`, `ana.aprobadora`; the password is asked at runtime).
+   A user without any of these roles works in individual mode and approves their own content.
 
 ### 4. Run backend directly (without Docker)
 
@@ -205,6 +209,7 @@ Key endpoint groups:
 | `/api/v1/settings` | Org-level config (LLM model, CRM, social) |
 | `/api/v1/analysis` | SEO scoring, AI-detection, originality check |
 | `/api/v1/analytics` | Content analytics (RF-MKT-11): metrics per published piece, period summary, CSV import |
+| `/api/v1/reviews` | Review and approval workflow (RF-MKT-05/10): submit → review → approve, shared review queue, roles from Keycloak |
 | `/api/v1/jobs/{id}` | Poll async job status and progress |
 
 ### Authentication
@@ -278,6 +283,8 @@ settings/{userId}   ← keyed by user ID (one doc per org)
 publications/{publicationId}
   └── metrics[]     ← RF-MKT-11: dated snapshots (impressions, reactions,
                        comments, shares, clicks, leads), one per day
+review_queue/{kind:id}  ← RF-MKT-10: index of pieces waiting for a reviewer /
+                          approver (the source of truth is each piece's `review`)
 ```
 
 ### LLM provider and model selection
