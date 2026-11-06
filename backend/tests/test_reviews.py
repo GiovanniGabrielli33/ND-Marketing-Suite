@@ -70,7 +70,7 @@ class TestService:
 # ── Router ────────────────────────────────────────────────────────────────────
 @pytest.fixture
 def repos():
-    r = {"assets": FakeRepo("asset"), "pubs": FakeRepo("pub")}
+    r = {"assets": FakeRepo("asset"), "pubs": FakeRepo("pub"), "queue": FakeRepo("queue")}
     r["assets"].seed(id="a1", type="article", title="Artículo", content="<p>Texto</p>",
                      status="ready", mimeType="text/html")
     r["assets"].seed(id="posts", type="social_post", title="Posts", status="ready", mimeType="application/json",
@@ -90,6 +90,7 @@ def repos():
     with (
         patch("app.routers.reviews.assets_repo", r["assets"]),
         patch("app.routers.reviews.publications_repo", r["pubs"]),
+        patch("app.routers.reviews.review_queue_repo", r["queue"]),
         patch("app.routers.reviews.books_repo.get", new_callable=AsyncMock,
               return_value={"id": "b1", "userId": FAKE_USER_SUB, "title": "Libro"}),
         patch("app.routers.reviews.books_repo.get_chapters", new_callable=AsyncMock, side_effect=lambda b: [dict(c) for c in chapters]),

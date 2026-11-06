@@ -334,6 +334,15 @@ class BrandAssetsRepo(FirestoreRepo):
     collection = "brand_assets"
 
 
+class ReviewQueueRepo(FirestoreRepo):
+    """Index of content waiting for a reviewer / approver (RF-MKT-10).
+
+    The source of truth is the `review` object of each piece; this collection only
+    lets reviewers find other users' submissions without scanning every collection.
+    """
+    collection = "review_queue"
+
+
 class SettingsRepo(FirestoreRepo):
     collection = "settings"
 
@@ -353,3 +362,4 @@ campaigns_repo  = CampaignsRepo()
 publications_repo = PublicationsRepo()
 brand_assets_repo = BrandAssetsRepo()
 settings_repo   = SettingsRepo()
+review_queue_repo = ReviewQueueRepo()
