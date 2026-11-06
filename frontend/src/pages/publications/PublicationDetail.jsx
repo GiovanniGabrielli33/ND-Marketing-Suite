@@ -17,6 +17,7 @@ import {
 import { publicationsApi, getErrorMessage, getBlobErrorMessage } from '@/api/axios'
 import { useJobPolling } from '@/hooks/useJobPolling'
 import ReviewBar from '@/components/review/ReviewBar'
+import PublicationMetricsCard from '@/pages/analytics/PublicationMetricsCard'
 import Button from '@/components/ui/Button'
 import Modal from '@/components/ui/Modal'
 import { Spinner } from '@/components/ui/Spinner'
@@ -383,6 +384,8 @@ export default function PublicationDetail() {
               </>
             )}
           </Card>
+
+          {published && <PublicationMetricsCard publication={pub} />}
 
           <Card icon={History} title="Historial">
             <ul className="space-y-1.5 max-h-56 overflow-y-auto">

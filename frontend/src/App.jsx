@@ -29,6 +29,7 @@ import CampaignDetail       from '@/pages/campaigns/CampaignDetail'
 import PublicationList      from '@/pages/publications/PublicationList'
 import PublicationDetail    from '@/pages/publications/PublicationDetail'
 import LibraryPage          from '@/pages/library/LibraryPage'
+import Analytics            from '@/pages/analytics/Analytics'
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -96,6 +97,9 @@ export default function App() {
                 {/* Publications (RF-MKT-08) */}
                 <Route path="/publications"         element={<PublicationList />} />
                 <Route path="/publications/:id"     element={<PublicationDetail />} />
+
+                {/* Content analytics (RF-MKT-11) */}
+                <Route path="/analytics"            element={<Analytics />} />
 
                 {/* Marketing Assets */}
                 <Route path="/library"              element={<LibraryPage />} />

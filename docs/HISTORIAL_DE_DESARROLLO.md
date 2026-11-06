@@ -16,7 +16,7 @@ Cliente: NoonDalton (Product Owner: Max Kreimerman). Alcance de este repositorio
 | 2 · Primer avance | 24-sep | RF-01, RF-07 | Ambiente local funcional (Docker, Keycloak, Firestore, LLM), libros y capítulos con IA, contenido con IA y lineamientos de marca |
 | 3 · Segundo avance | 15-oct | RF-09, RF-02, RF-12 | Traducción, personalización por segmento y gestión de campañas, más el despliegue en línea para la prueba del cliente |
 | 4 · Tercer avance | 05-nov | RF-08, RF-04, RF-05 | Pendiente |
-| 5 · Cuarto avance | 26-nov | RF-11, RF-10, RF-06 | Pendiente |
+| 5 · Cuarto avance | 26-nov | RF-11, RF-10, RF-06 | En curso: RF-11 implementado |
 | 6 · Entrega final | diciembre | RF-03 | Pendiente |
 
 ## Detalle por requerimiento (fechas del cronograma)
@@ -26,6 +26,8 @@ Cliente: NoonDalton (Product Owner: Max Kreimerman). Alcance de este repositorio
 - **RF-09 Traducción y localización B2B** (25 al 28-sep; probado en la app el 02-oct). Traducción de capítulos y títulos con registro corporativo, sin traducir términos como ROI, KPI o lead; modo nueva versión o sobrescribir.
 - **RF-02 Personalización por segmento** (28-sep al 05-oct). Variantes por industria, tamaño de empresa y cargo, hasta 5 segmentos por pedido. Se ajustó con 4 rondas de prueba con el modelo real el 05-oct (de 1,6 % a 61 % de oraciones adaptadas, con citas, enlaces y fechas protegidos). Limitación conocida: las variantes son borradores asistidos por IA y requieren revisión humana.
 - **RF-12 Gestión de campañas** (05 al 14-oct). Campañas con objetivos numéricos, cronograma de hitos y contenido asociado (libros, capítulos, variantes y assets). API `/api/v1/campaigns` con 24 pruebas; flujo completo probado en la app real el 06-oct.
+
+- **RF-11 Analítica de contenido** (05 al 12-nov). Como la publicación es manual (RF-08), las métricas se registran por publicación publicada, a mano o importando el CSV que exporta cada red (LinkedIn, X, Meta, email) o la plantilla propia, con vista previa antes de guardar. Se guardan como mediciones con fecha (una por día: reimportar no duplica) y se calculan tasa de interacción, CTR y conversión a lead. Página de Analítica con KPIs vs el período anterior, tendencia, desglose por canal y top 5; panel de métricas en cada publicación y resumen en cada campaña. API `/api/v1/analytics` con 67 pruebas.
 
 ## Correcciones y robustez (06 al 08-oct)
 

@@ -204,6 +204,7 @@ Key endpoint groups:
 | `/api/v1/reports` | KPI overview + per-book stats + Excel export |
 | `/api/v1/settings` | Org-level config (LLM model, CRM, social) |
 | `/api/v1/analysis` | SEO scoring, AI-detection, originality check |
+| `/api/v1/analytics` | Content analytics (RF-MKT-11): metrics per published piece, period summary, CSV import |
 | `/api/v1/jobs/{id}` | Poll async job status and progress |
 
 ### Authentication
@@ -274,6 +275,9 @@ customers/{customerId}
 templates/{templateId}
 assets/{assetId}
 settings/{userId}   ← keyed by user ID (one doc per org)
+publications/{publicationId}
+  └── metrics[]     ← RF-MKT-11: dated snapshots (impressions, reactions,
+                       comments, shares, clicks, leads), one per day
 ```
 
 ### LLM provider and model selection
