@@ -1,38 +1,39 @@
-"""Content analysis router — SEO scoring, AI-detection, plagiarism check."""
+"""Content analysis router — SEO evaluation (RF-MKT-06), AI-detection, plagiarism check."""
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends
-from pydantic import BaseModel
 from typing import Optional
 
+from fastapi import APIRouter, Depends
+from pydantic import BaseModel, Field
+
 from app.dependencies.auth import CurrentUser, get_current_user
-from app.services import gemini_service
+from app.schemas.seo import SeoAnalyzeRequest, SeoReport
+from app.services import gemini_service, seo
 
 router = APIRouter(prefix="/analysis", tags=["Content Analysis"])
 
 
 class ContentAnalysisRequest(BaseModel):
-    content:    str
+    content:    str = Field(..., max_length=200_000)
     bookId:     Optional[str] = None
     chapterId:  Optional[str] = None
     language:   str = "es"
 
 
-# ── SEO Analysis ──────────────────────────────────────────────────────────────
-@router.post("/seo")
+# ── SEO evaluation (RF-MKT-06) ────────────────────────────────────────────────
+@router.post("/seo", response_model=SeoReport)
 async def analyse_seo(
-    body: ContentAnalysisRequest,
+    body: SeoAnalyzeRequest,
     user: CurrentUser = Depends(get_current_user),
 ):
-    """
-    Analyse content for SEO quality.
-    Returns: keyword density, readability score, suggested improvements, meta tags.
-    """
-    result = await gemini_service.analyse_seo(
-        content=body.content,
-        language=body.language,
+    """Score 0–100 and checklist (keyword density, length, meta description,
+    headings, readability…) with a suggestion per failed check. Deterministic:
+    no LLM call, the same content always gets the same score."""
+    return seo.analyze(
+        body.content, title=body.title, keyword=body.focusKeyword,
+        meta_description=body.metaDescription, slug=body.slug,
+        language=body.language, content_type=body.contentType,
     )
-    return result
 
 
 # ── AI Detection ──────────────────────────────────────────────────────────────
