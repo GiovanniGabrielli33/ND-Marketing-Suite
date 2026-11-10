@@ -26,6 +26,7 @@ import { Spinner } from "@/components/ui/Spinner";
 import Modal from "@/components/ui/Modal";
 import TagInput from "@/components/ui/TagInput";
 import ReviewBar, { ReviewBadge } from "@/components/review/ReviewBar";
+import SeoPanel from "@/components/seo/SeoPanel";
 import { DocumentEditor, PostsEditor } from "./AssetEditors";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
@@ -394,6 +395,10 @@ function PreviewModal({ asset, onClose, onDownload, onUpdated }) {
       <ReviewBar className="mb-3" kind="asset" id={asset.id} review={asset.review} disabled={editing}
         onChanged={(review) => onUpdated({ ...asset, review })} />
       {body}
+      {/* RF-MKT-06: SEO of articles, newsletters, one-pagers and whitepapers */}
+      {isDoc && asset.status === "ready" && !editing && (
+        <SeoPanel className="mt-3" kind="asset" id={asset.id} version={asset.updatedAt} compact />
+      )}
       {!editing && <div className="flex justify-end gap-2 pt-4">
         {editable && (
           <Button variant="secondary" size="sm" onClick={() => setEditing(true)} icon={<Pencil size={13} />}>

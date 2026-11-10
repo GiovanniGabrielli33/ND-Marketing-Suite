@@ -221,6 +221,13 @@ export const chatApi = {
 }
 
 // Content analysis
+// SEO of a stored piece (RF-MKT-06): kind = chapter | asset | publication
+export const seoApi = {
+  get:     (kind, id, bookId)       => api.get(`/seo/${kind}/${id}`, { params: bookId ? { bookId } : {} }),
+  save:    (kind, id, data)         => api.put(`/seo/${kind}/${id}`, data),
+  suggest: (kind, id, data)         => api.post(`/seo/${kind}/${id}/suggest`, data, LLM_TIMEOUT),
+}
+
 export const analysisApi = {
   seo:         (data) => api.post('/analysis/seo', data, LLM_TIMEOUT),
   plagiarism:  (data) => api.post('/analysis/plagiarism', data, LLM_TIMEOUT),
