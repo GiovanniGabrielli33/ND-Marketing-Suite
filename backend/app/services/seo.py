@@ -447,9 +447,31 @@ CHECKS = (
 
 
 # ── Entry point ───────────────────────────────────────────────────────────────
+def analysis_language(value: Optional[str]) -> str:
+    """'es' / 'Español' / 'Spanish' → 'es'; anything else is measured as English."""
+    v = normalize(value or "es").strip()
+    return "es" if v.startswith(("es", "spanish", "castellano")) else "en"
+
+
+def clip(text: str, limit: int) -> str:
+    """Cut at a word boundary so a meta text never ends mid-word."""
+    text = " ".join((text or "").split())
+    if len(text) <= limit:
+        return text
+    cut = text[:limit + 1].rsplit(" ", 1)[0] if " " in text[:limit + 1] else text[:limit]
+    return cut.rstrip(" ,;:-–—")
+
+
+def plain_text(content: str, limit: int = 6000) -> str:
+    doc = extract(content)
+    parts = [t for _, t in doc.headings[:1]] + doc.blocks
+    text = "\n".join(parts)
+    return text if len(text) <= limit else clip(text, limit)
+
+
 def analyze(content: str, *, title: str = "", keyword: str = "", meta_description: str = "",
             slug: str = "", language: str = "es", content_type: str = "article") -> Dict:
-    language = "es" if (language or "es").lower().startswith("es") else "en"
+    language = analysis_language(language)
     doc = extract(content)
     h1 = next((t for lvl, t in doc.headings if lvl == 1), "")
     keyword_raw = " ".join((keyword or "").split())

@@ -1,6 +1,7 @@
 """Schemas for the SEO evaluation (RF-MKT-06). See app/services/seo.py."""
 from __future__ import annotations
 
+from datetime import datetime
 from typing import Dict, List, Literal, Optional
 
 from pydantic import BaseModel, Field
@@ -49,3 +50,49 @@ class SeoReport(BaseModel):
     stats:       SeoStats
     language:    str
     contentType: str
+
+
+# ── SEO data stored on each piece (chapter, asset, blog publication) ─────────
+class SeoFields(BaseModel):
+    """PUT body: a field left out (None) is unchanged; "" clears it."""
+    focusKeyword:    Optional[str] = Field(None, max_length=100)
+    metaTitle:       Optional[str] = Field(None, max_length=120)
+    metaDescription: Optional[str] = Field(None, max_length=300)
+    slug:            Optional[str] = Field(None, max_length=200)
+    bookId:          Optional[str] = None                 # required for chapters
+
+
+class SeoData(BaseModel):
+    focusKeyword:    str = ""
+    metaTitle:       str = ""
+    metaDescription: str = ""
+    slug:            str = ""
+    lastScore:       Optional[int] = None
+    updatedAt:       Optional[datetime] = None
+
+
+class SeoState(BaseModel):
+    kind:        str
+    id:          str
+    title:       str
+    contentType: str
+    seo:         SeoData
+    report:      SeoReport
+
+
+class SeoSuggestRequest(BaseModel):
+    focusKeyword: Optional[str] = Field(None, max_length=100)   # default: the stored one
+    bookId:       Optional[str] = None
+
+
+class KeywordSuggestion(BaseModel):
+    keyword: str
+    reason:  str = ""
+
+
+class SeoSuggestions(BaseModel):
+    keywords:        List[KeywordSuggestion]
+    metaTitle:       str
+    metaDescription: str
+    slug:            str
+    warnings:        List[str] = []
