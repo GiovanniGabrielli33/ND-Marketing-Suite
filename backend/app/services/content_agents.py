@@ -262,9 +262,21 @@ def english_headings(document: str) -> List[str]:
     return found
 
 
+_CLOSED_END_RE = re.compile(r"</(p|ul|ol|li|h[1-6]|blockquote|table|div|section|article|footer)>\s*$", re.I)
+
+
+def looks_truncated(document: str) -> bool:
+    """The model stopped mid-document (e.g. "...<li>Descargas de material"): a
+    complete HTML document always ends by closing a block element."""
+    doc = (document or "").strip()
+    return bool(doc) and not _CLOSED_END_RE.search(doc[-200:])
+
+
 def problems(agent: ContentAgent, document: str, language: str = "Español") -> List[str]:
     """Cheap structural checks — a failed check triggers one retry with feedback."""
     issues = []
+    if looks_truncated(document):
+        issues.append("the document is cut off at the end: write it complete, closing every section")
     if not _is_english(language):
         copied = english_headings(document)
         if copied:
@@ -308,6 +320,8 @@ async def write_document(
         ]
     if len(_plain(best).split()) < 40:
         raise ValueError("El modelo no devolvió un documento utilizable.")
+    if looks_truncated(best):                  # never save a document that stops mid-sentence
+        raise ValueError("El modelo devolvió el documento incompleto (cortado al final). Intenta de nuevo.")
     return {"title": extract_title(best, agent.label), "html": best}
 
 

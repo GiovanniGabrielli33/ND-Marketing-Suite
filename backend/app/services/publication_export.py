@@ -151,6 +151,10 @@ def to_markdown(pub: Dict[str, Any]) -> str:
     if not _is_document(pub):
         return (pub.get("content") or "").strip() + "\n"
     body = html_to_markdown(pub.get("content"))
+    meta = _seo_meta(pub)
+    if meta:                                           # RF-MKT-06: front matter for blog platforms
+        lines = ["---"] + [f'{k}: "{v.replace(chr(34), chr(39))}"' for k, v in meta.items()] + ["---", ""]
+        body = "\n".join(lines) + body
     if pub.get("channel") == "email":
         head = f"**Asunto:** {pub.get('subject') or ''}\n\n"
         if pub.get("preheader"):
@@ -159,14 +163,25 @@ def to_markdown(pub: Dict[str, Any]) -> str:
     return body
 
 
+def _seo_meta(pub: Dict[str, Any]) -> Dict[str, str]:
+    """SEO metadata saved on the publication (RF-MKT-06)."""
+    seo = pub.get("seo") or {}
+    pairs = {"title": seo.get("metaTitle"), "description": seo.get("metaDescription"),
+             "slug": seo.get("slug"), "keyword": seo.get("focusKeyword")}
+    return {k: " ".join(str(v).split()) for k, v in pairs.items() if v}
+
+
 def to_html(pub: Dict[str, Any]) -> str:
-    title = html.escape(pub.get("subject") or pub.get("title") or "Publicación")
+    meta = _seo_meta(pub)
+    title = html.escape(meta.get("title") or pub.get("subject") or pub.get("title") or "Publicación")
+    description = (f'\n<meta name="description" content="{html.escape(meta["description"], quote=True)}">'
+                   if meta.get("description") else "")
     return f"""<!doctype html>
 <html lang="es">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{title}</title>
+<title>{title}</title>{description}
 <style>body{{font-family:system-ui,-apple-system,"Segoe UI",sans-serif;max-width:720px;margin:2rem auto;padding:0 1rem;line-height:1.6;color:#1f2937}}h1,h2,h3{{line-height:1.25}}</style>
 </head>
 <body>

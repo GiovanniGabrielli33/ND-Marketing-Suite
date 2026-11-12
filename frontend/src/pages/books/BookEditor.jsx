@@ -56,6 +56,7 @@ import { Spinner } from "@/components/ui/Spinner";
 import Modal from "@/components/ui/Modal";
 import EditorToolbar from "@/components/editor/EditorToolbar";
 import ReviewBar, { ReviewDot } from "@/components/review/ReviewBar";
+import SeoPanel from "@/components/seo/SeoPanel";
 
 // ── Chapter TOC panel ─────────────────────────────────────────────────────────
 // Version groups shown in the TOC: the original book, each translation (RF-MKT-09)
@@ -1062,6 +1063,11 @@ export default function BookEditor() {
               beforeDecide={isDirty ? () => saveCurrentChapter(true) : undefined}
               onChanged={() => queryClient.invalidateQueries({ queryKey: ["chapters", bookId] })}
             />
+            {/* RF-MKT-06: SEO evaluation of the saved chapter */}
+            {activeChapter.content && (
+              <SeoPanel className="max-w-3xl mx-auto mt-2" kind="chapter" id={activeChapterId} bookId={bookId}
+                version={activeChapter.updatedAt ?? activeChapter.content.length} unsaved={isDirty} />
+            )}
           </div>
         )}
 

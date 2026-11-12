@@ -17,6 +17,7 @@ import {
 import { publicationsApi, getErrorMessage, getBlobErrorMessage } from '@/api/axios'
 import { useJobPolling } from '@/hooks/useJobPolling'
 import ReviewBar from '@/components/review/ReviewBar'
+import SeoPanel from '@/components/seo/SeoPanel'
 import PublicationMetricsCard from '@/pages/analytics/PublicationMetricsCard'
 import Button from '@/components/ui/Button'
 import Modal from '@/components/ui/Modal'
@@ -208,6 +209,11 @@ export default function PublicationDetail() {
           beforeDecide={dirty ? async () => { const { data } = await saveMut.mutateAsync(); return data } : undefined}
           onChanged={(review) => { applyServer({ ...qc.getQueryData(['publication', id]), review }) }}
         />
+      )}
+
+      {/* RF-MKT-06: SEO of blog posts (metadata goes into the HTML / Markdown export) */}
+      {pub.channel === 'blog' && pub.content && (
+        <SeoPanel className="mb-4" kind="publication" id={id} version={pub.updatedAt} unsaved={dirty} />
       )}
 
       {pub.status === 'failed' && pub.error && (

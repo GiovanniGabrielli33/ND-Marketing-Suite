@@ -293,3 +293,28 @@ def test_prompt_forbids_copying_structure_wording(app):
     user = build_messages(AGENTS["one_pager"], "TOPIC: x", "Español", "formal")[1]["content"]
     assert "never copy its" in user and "headings in Español" in user
     assert "The challenge" not in user                                           # no literal English titles
+
+
+# ── Truncated documents (a blog post came back cut at "<li>Descargas de material") ──
+def test_looks_truncated(app):
+    from app.services.content_agents import looks_truncated
+    assert looks_truncated("<h1>T</h1><ul><li>Uno</li>\n    <li>Descargas de material")
+    assert looks_truncated("<h1>T</h1><p>Texto sin terminar")
+    assert not looks_truncated(ARTICLE_HTML)
+    assert not looks_truncated("<h1>T</h1><ul><li>Uno</li></ul>\n")
+    assert not looks_truncated("")
+
+
+@pytest.mark.asyncio
+async def test_truncated_document_is_retried_and_never_returned(app):
+    from app.services import content_agents
+    cut = ARTICLE_HTML[: len(ARTICLE_HTML) - 40]
+    chat = AsyncMock(side_effect=[cut, ARTICLE_HTML])
+    with patch.object(content_agents.gemini_service, "_chat_completion", chat):
+        doc = await content_agents.write_document("article", "TOPIC: leads")
+    assert doc["html"] == ARTICLE_HTML
+    assert "cut off" in chat.await_args_list[1].args[0][-1]["content"]
+
+    with patch.object(content_agents.gemini_service, "_chat_completion", AsyncMock(return_value=cut)):
+        with pytest.raises(ValueError, match="incompleto"):
+            await content_agents.write_document("article", "TOPIC: leads")

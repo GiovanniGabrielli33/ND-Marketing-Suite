@@ -16,7 +16,7 @@ Cliente: NoonDalton (Product Owner: Max Kreimerman). Alcance de este repositorio
 | 2 · Primer avance | 24-sep | RF-01, RF-07 | Ambiente local funcional (Docker, Keycloak, Firestore, LLM), libros y capítulos con IA, contenido con IA y lineamientos de marca |
 | 3 · Segundo avance | 15-oct | RF-09, RF-02, RF-12 | Traducción, personalización por segmento y gestión de campañas, más el despliegue en línea para la prueba del cliente |
 | 4 · Tercer avance | 05-nov | RF-08, RF-04, RF-05 | Pendiente |
-| 5 · Cuarto avance | 26-nov | RF-11, RF-10, RF-06 | En curso: RF-11 y RF-10 implementados |
+| 5 · Cuarto avance | 26-nov | RF-11, RF-10, RF-06 | Implementados y probados en la app |
 | 6 · Entrega final | diciembre | RF-03 | Pendiente |
 
 ## Detalle por requerimiento (fechas del cronograma)
@@ -29,6 +29,7 @@ Cliente: NoonDalton (Product Owner: Max Kreimerman). Alcance de este repositorio
 
 - **RF-11 Analítica de contenido** (05 al 12-nov). Como la publicación es manual (RF-08), las métricas se registran por publicación publicada, a mano o importando el CSV que exporta cada red (LinkedIn, X, Meta, email) o la plantilla propia, con vista previa antes de guardar. Se guardan como mediciones con fecha (una por día: reimportar no duplica) y se calculan tasa de interacción, CTR y conversión a lead. Página de Analítica con KPIs vs el período anterior, tendencia, desglose por canal y top 5; panel de métricas en cada publicación y resumen en cada campaña. API `/api/v1/analytics` con 67 pruebas.
 - **RF-10 Flujo de aprobación** (12 al 25-nov; probado en la app el 05-nov). Roles de Keycloak `redactor`, `revisor` y `aprobador`: el redactor envía a revisión, el revisor lo marca revisado o pide cambios y el aprobador aprueba o rechaza; solo lo aprobado se puede publicar. Nadie revisa ni aprueba su propio contenido y quien revisó no puede aprobar. Editar el contenido en cualquier etapa lo devuelve a borrador (la aprobación vale para una versión, igual que en RF-05). El contenido sigue siendo privado de su autor: revisores y aprobadores ven solo lo enviado, en la página Revisiones (bandeja compartida con contador en el menú). Usuarios sin roles trabajan en modo individual (comportamiento de RF-05). Script `scripts/keycloak/roles_aprobacion.ps1` para crear los roles y tres usuarios de prueba. 21 pruebas nuevas del flujo.
+- **RF-06 Optimización SEO** (12 al 25-nov; probado en la app el 12-nov). Evalúa el contenido con los criterios del requerimiento (densidad de la palabra clave, extensión según el tipo de contenido y meta descripción) y otros estándar (palabra clave en título, introducción y subtítulos, largo del título, encabezados, legibilidad Fernández-Huerta / Flesch, oraciones y párrafos largos, enlaces, alt de imágenes y slug): puntaje 0–100 y una sugerencia por cada criterio que no se cumple. La evaluación es determinista (el endpoint heredado le pedía el puntaje al LLM y cambiaba en cada llamada); la palabra clave se reconoce aunque se escriba de forma natural (orden, tildes, plurales y conectores). La IA sugiere palabras clave, título SEO, meta descripción y slug, que el usuario elige antes de guardar. Panel SEO en capítulos, artículos de Contenido IA y publicaciones de blog, con vista previa del resultado en Google; la exportación HTML y Markdown del blog incluye los metadatos. En la prueba un artículo pasó de 40 a 80 puntos. 58 pruebas nuevas (553 en total). De paso se corrigió que un documento generado por la IA pudiera guardarse cortado al final (RF-01/08).
 
 ## Correcciones y robustez (06 al 08-oct)
 
@@ -67,10 +68,10 @@ Total: 13 respaldos, 55 archivos.
 ## Mediciones al 14-oct-2026 (backend)
 
 - 208 pruebas automáticas, todas en verde. Cobertura de 80,4 % por líneas (78,2 % en SonarQube, que cuenta también las ramas).
-- SonarQube Community: deuda técnica 0,1 %, 0 vulnerabilidades, 0 % de duplicación, 5 code smells (expresiones regulares con backtracking costoso) y 3 bugs: 1 real en el endpoint de análisis SEO (RF-06, aún sin uso en la interfaz) y 2 inofensivos. Configuración y resultados en `_sonar/`.
+- SonarQube Community: deuda técnica 0,1 %, 0 vulnerabilidades, 0 % de duplicación, 5 code smells (expresiones regulares con backtracking costoso) y 3 bugs: 1 real en el endpoint de análisis SEO (RF-06; corregido y luego reemplazado por la evaluación determinista en noviembre) y 2 inofensivos. Configuración y resultados en `_sonar/`.
 - Complejidad ciclomática promedio de 3,3 (radon); 17 de 342 bloques superan 10.
 - 14-oct: se corrigieron los 10 hallazgos de ruff (7 imports sin usar, 1 variable sin usar, 1 lambda y 1 nombre ambiguo) y se ajustó la CI (`.github/workflows/ci.yml`) para que ruff, las pruebas y la compilación del frontend se ejecuten de verdad.
 
 ## Pendiente
 
-RF-08, RF-04 y RF-05 (Hito 4); RF-11, RF-10 y RF-06 (Hito 5); RF-03 (Hito 6). Mejoras identificadas: simular Firestore, Storage y Celery en las pruebas para subir su cobertura, simplificar las 5 expresiones regulares y corregir el endpoint de análisis SEO.
+RF-03 (Hito 6). Mejoras identificadas: simular Firestore, Storage y Celery en las pruebas para subir su cobertura y simplificar las 5 expresiones regulares.

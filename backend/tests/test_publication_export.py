@@ -111,3 +111,17 @@ async def test_export_foreign_publication_is_forbidden(client, repo):  # noqa: F
     body = await _create(client)
     repo.docs[body["id"]]["userId"] = "someone-else"
     assert (await client.get(f"{API}/{body['id']}/export")).status_code == 403
+
+
+def test_blog_exports_include_seo_metadata(ex):
+    pub = {"channel": "blog", "title": "Post", "content": "<h1>Post</h1><p>Texto</p>",
+           "seo": {"metaTitle": "Ventas B2B con IA", "metaDescription": 'Guía "práctica" <de> ventas',
+                   "slug": "ventas-b2b-ia", "focusKeyword": "ventas B2B"}}
+    page = ex.to_html(pub)
+    assert "<title>Ventas B2B con IA</title>" in page
+    assert '<meta name="description" content="Guía &quot;práctica&quot; &lt;de&gt; ventas">' in page
+    md = ex.to_markdown(pub)
+    assert md.startswith('---\ntitle: "Ventas B2B con IA"\ndescription: "Guía \'práctica\' <de> ventas"\n')
+    assert 'slug: "ventas-b2b-ia"' in md and "# Post" in md
+    plain = ex.to_markdown({**pub, "seo": {}})
+    assert not plain.startswith("---") and "<meta name=\"description\"" not in ex.to_html({**pub, "seo": {}})
