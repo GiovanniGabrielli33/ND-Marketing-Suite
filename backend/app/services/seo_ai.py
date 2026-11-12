@@ -30,8 +30,9 @@ class SuggestionError(Exception):
 
 
 def _prompt(text: str, title: str, keyword: str, language_name: str, ctype: str, fix: Optional[str]) -> str:
-    kw_rule = (f'The focus keyword is "{keyword}": keep it as the first keyword and use it, unchanged, '
-               f'in metaTitle and metaDescription.' if keyword else
+    kw_rule = (f'The focus keyword is "{keyword}": keep it as the first keyword and use it in metaTitle and '
+               f'metaDescription, written naturally (proper capitalization and acronyms like IA/AI/B2B in '
+               f'capitals; small connecting words may change, the meaningful words may not).' if keyword else
                "Propose the focus keywords people would search to find this content.")
     return f"""You are a B2B SEO specialist. Write SEO metadata for this {_TYPE_NAMES.get(ctype, 'content')}.
 Write everything in {language_name}. {kw_rule}
@@ -84,9 +85,9 @@ def _clean(data: Any, keyword: str) -> Dict[str, Any]:
 def _problems(s: Dict[str, Any], keyword: str) -> List[str]:
     out = []
     if keyword:
-        kw = seo.words(seo.normalize(keyword))
+        kw = seo.keyword_terms(keyword)
         for field in ("metaTitle", "metaDescription"):
-            if not seo.count_phrase(seo.words(seo.normalize(s[field])), kw):
+            if not seo.contains_keyword(s[field], kw):
                 out.append(f'{field} must contain "{keyword}"')
     if len(s["metaDescription"]) < seo.META_OK[0]:
         out.append(f"metaDescription is too short ({len(s['metaDescription'])} characters)")

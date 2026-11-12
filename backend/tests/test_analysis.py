@@ -73,8 +73,18 @@ class TestCriteria:
         assert _check(seo.analyze(html, keyword="ventas B2B"), "keyword_density")["status"] == status
 
     def test_keyword_match_ignores_case_and_accents(self):
-        r = seo.analyze("<p>La PROSPECCION digital y la prospección asistida.</p>", keyword="Prospección")
+        r = seo.analyze("<p>La PROSPECCION digital. La prospección asistida.</p>", keyword="Prospección")
         assert r["stats"]["keywordCount"] == 2
+
+    def test_key_phrase_matches_naturally_written_variants(self):
+        text = ("<h1>Lead scoring con IA</h1><p>El scoring de leads con IA ordena la cartera. "
+                "Con IA, el lead scoring se vuelve predictivo. El scoring tradicional no basta.</p>")
+        r = seo.analyze(text, keyword="lead scoring con ia", meta_description="Aplica lead scoring con IA hoy.")
+        assert r["stats"]["keywordCount"] == 3                # h1 + 2 sentences; the 3rd lacks "lead" and "IA"
+        assert _check(r, "keyword_in_title")["status"] == "pass"
+        assert seo.keyword_terms("Lead scoring con IA") == ["lead", "scoring", "ia"]
+        assert seo.keyword_terms("de la") == ["de", "la"]     # only stopwords: keep them
+        assert seo.contains_keyword("prospectos calificados", seo.keyword_terms("prospecto calificado"))
 
     @pytest.mark.parametrize("ctype, words_, status", [
         ("article", 1000, "pass"), ("article", 700, "warn"), ("article", 200, "fail"),

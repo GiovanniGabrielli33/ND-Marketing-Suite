@@ -14,6 +14,10 @@ Checks (weight in the score):
   heading structure · readability (Fernández-Huerta in Spanish, Flesch in
   English) · long sentences · long paragraphs · links · image alt texts · slug
 
+The key phrase matches when all its content words appear in a sentence (or
+title / heading / meta), in any order and ignoring accents, case, plurals and
+stopwords: "lead scoring con IA" matches "el scoring de leads con IA".
+
 Each check is pass / warn / fail (or n/a when it does not apply); the score is
 the weighted share of points (pass = 1, warn = 0.5, fail = 0) over the checks
 that apply, 0–100.
@@ -206,6 +210,35 @@ def readability(blocks: List[str], language: str) -> Optional[float]:
     return round(max(0.0, min(100.0, value)), 1)
 
 
+_STOPWORDS = frozenset(normalize(w) for w in (
+    "a al ante con contra de del desde el en entre hacia hasta la las lo los para por segun sin sobre "
+    "su sus tras un una unos unas y o e u que como mas "
+    "the a an and or of to in on for with by from at as is are your our"
+).split())
+
+
+def _stem(token: str) -> str:
+    """Light plural folding: prospectos ≈ prospecto, leads ≈ lead."""
+    return token[:-1] if len(token) > 3 and token.endswith("s") else token
+
+
+def keyword_terms(keyword: str) -> List[str]:
+    """Content words of a key phrase (accents, case, plurals and stopwords ignored).
+    'Lead scoring con IA' → ['lead', 'scoring', 'ia']."""
+    toks = words(normalize(keyword))
+    content = [t for t in toks if t not in _STOPWORDS]
+    return [_stem(t) for t in (content or toks)]
+
+
+def contains_keyword(text: str, terms: List[str]) -> bool:
+    """All the key phrase's content words appear in the text, in any order —
+    how SEO tools match a key phrase, so it can be written naturally."""
+    if not terms:
+        return False
+    present = {_stem(t) for t in words(normalize(text))}
+    return all(t in present for t in terms)
+
+
 def count_phrase(tokens: List[str], phrase: List[str]) -> int:
     n = len(phrase)
     if not n:
@@ -253,7 +286,13 @@ class _Ctx:
 
 
 def _has_kw(ctx: _Ctx, text: str) -> bool:
-    return count_phrase(words(normalize(text)), ctx.keyword) > 0
+    return contains_keyword(text, ctx.keyword)
+
+
+def keyword_count(blocks: List[str], headings: List[str], terms: List[str]) -> int:
+    """Sentences (and headings) that contain the key phrase."""
+    units = [sent for b in blocks for sent in sentences(b)] + headings
+    return sum(1 for u in units if contains_keyword(u, terms))
 
 
 def _no_keyword(id_: str, label: str, weight: int) -> Check:
@@ -265,7 +304,7 @@ def check_density(ctx: _Ctx) -> Check:
     label, weight = "Densidad de la palabra clave", 12
     if not ctx.keyword:
         return _no_keyword("keyword_density", label, weight)
-    n = count_phrase(ctx.tokens, ctx.keyword)
+    n = keyword_count(ctx.doc.blocks, [t for _, t in ctx.doc.headings], ctx.keyword)
     density = round(100 * n / len(ctx.tokens), 2) if ctx.tokens else 0.0
     status = _band(density, DENSITY_GOOD, DENSITY_OK)
     msg = f"«{ctx.keyword_raw}» aparece {n} {'vez' if n == 1 else 'veces'} ({density:.2f} %)."
@@ -433,7 +472,7 @@ def check_slug(ctx: _Ctx) -> Check:
     if not _SLUG_RE.fullmatch(ctx.slug) or len(ctx.slug) > 75:
         return Check("slug", label, 2, FAIL, "Usa minúsculas, números y guiones, 75 caracteres máx.",
                      f"Prueba con «{slugify(ctx.slug)}».")
-    if ctx.keyword and not count_phrase(ctx.slug.split("-"), ctx.keyword):
+    if ctx.keyword and not contains_keyword(ctx.slug.replace("-", " "), ctx.keyword):
         return Check("slug", label, 2, WARN, "El slug no contiene la palabra clave.",
                      f"Prueba con «{slugify(ctx.keyword_raw)}».")
     return Check("slug", label, 2, PASS, "Slug correcto.")
@@ -477,7 +516,7 @@ def analyze(content: str, *, title: str = "", keyword: str = "", meta_descriptio
     keyword_raw = " ".join((keyword or "").split())
     ctx = _Ctx(
         doc=doc, language=language, ctype=content_type or "article",
-        title=" ".join((title or h1).split()), keyword=words(normalize(keyword_raw)), keyword_raw=keyword_raw,
+        title=" ".join((title or h1).split()), keyword=keyword_terms(keyword_raw), keyword_raw=keyword_raw,
         meta=" ".join((meta_description or "").split()), slug=(slug or "").strip(),
         tokens=words(normalize(" ".join(doc.blocks + [t for _, t in doc.headings]))),
     )
@@ -486,7 +525,7 @@ def analyze(content: str, *, title: str = "", keyword: str = "", meta_descriptio
     total = sum(c.weight for c in applicable)
     score = round(100 * sum(c.weight * _POINTS[c.status] for c in applicable) / total) if total else 0
     sents = [s for b in doc.blocks for s in sentences(b)]
-    kw_count = count_phrase(ctx.tokens, ctx.keyword)
+    kw_count = keyword_count(doc.blocks, [t for _, t in doc.headings], ctx.keyword)
     todo = sorted((c for c in applicable if c.status != PASS and c.suggestion),
                   key=lambda c: (c.status != FAIL, -c.weight))
     return {
