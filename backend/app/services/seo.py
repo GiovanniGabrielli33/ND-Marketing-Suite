@@ -307,15 +307,26 @@ def check_density(ctx: _Ctx) -> Check:
     n = keyword_count(ctx.doc.blocks, [t for _, t in ctx.doc.headings], ctx.keyword)
     density = round(100 * n / len(ctx.tokens), 2) if ctx.tokens else 0.0
     status = _band(density, DENSITY_GOOD, DENSITY_OK)
-    msg = f"«{ctx.keyword_raw}» aparece {n} {'vez' if n == 1 else 'veces'} ({density:.2f} %)."
+    msg = (f"{n} {'oración o título menciona' if n == 1 else 'oraciones o títulos mencionan'} "
+           f"{_terms_text(ctx)} ({density:.2f} %).")
     tip = None
     if density < DENSITY_GOOD[0]:
         goal = max(1, math.ceil(DENSITY_GOOD[0] * len(ctx.tokens) / 100))
-        tip = (f"Usa «{ctx.keyword_raw}» al menos {goal} veces de forma natural "
+        tip = (f"Menciónala en al menos {goal} oraciones, en el orden que suene natural "
                f"(meta: {DENSITY_GOOD[0]}–{DENSITY_GOOD[1]} %).")
+        if len(ctx.keyword) >= 3:
+            tip += " Si cuesta, elige una palabra clave más corta (2 o 3 palabras)."
     elif density > DENSITY_GOOD[1]:
         tip = "Se repite demasiado (los buscadores lo penalizan): reemplaza algunas apariciones por sinónimos."
     return Check("keyword_density", label, weight, status, msg, tip, density)
+
+
+def _terms_text(ctx: _Ctx) -> str:
+    """'leads b2b en pymes' → «leads», «b2b» y «pymes» juntas (the words that must co-occur)."""
+    shown = [w for w in words(ctx.keyword_raw) if normalize(w) not in _STOPWORDS] or words(ctx.keyword_raw)
+    if len(shown) == 1:
+        return f"«{shown[0]}»"
+    return ", ".join(f"«{w}»" for w in shown[:-1]) + f" y «{shown[-1]}» juntas"
 
 
 def check_kw_title(ctx: _Ctx) -> Check:

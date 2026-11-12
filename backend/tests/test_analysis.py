@@ -86,6 +86,14 @@ class TestCriteria:
         assert seo.keyword_terms("de la") == ["de", "la"]     # only stopwords: keep them
         assert seo.contains_keyword("prospectos calificados", seo.keyword_terms("prospecto calificado"))
 
+    def test_density_message_names_the_words_and_suggests_a_shorter_keyword(self):
+        r = seo.analyze("<p>" + FILLER * 30 + "Los leads B2B de las pymes.</p>", keyword="leads b2b en pymes")
+        c = _check(r, "keyword_density")
+        assert c["message"].startswith("1 oración o título menciona «leads», «b2b» y «pymes» juntas")
+        assert "más corta" in c["suggestion"]
+        short = _check(seo.analyze("<p>" + FILLER * 30 + "</p>", keyword="pymes"), "keyword_density")
+        assert "«pymes» (" in short["message"] and "más corta" not in short["suggestion"]
+
     @pytest.mark.parametrize("ctype, words_, status", [
         ("article", 1000, "pass"), ("article", 700, "warn"), ("article", 200, "fail"),
         ("newsletter", 250, "pass"), ("whitepaper", 1200, "warn"),
