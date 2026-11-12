@@ -207,7 +207,8 @@ Key endpoint groups:
 | `/api/v1/chat` | AI conversational assistant (multi-turn, active LLM provider) |
 | `/api/v1/reports` | KPI overview + per-book stats + Excel export |
 | `/api/v1/settings` | Org-level config (LLM model, CRM, social) |
-| `/api/v1/analysis` | SEO scoring, AI-detection, originality check |
+| `/api/v1/analysis` | SEO evaluation of any text (RF-MKT-06, deterministic score + checklist), AI-detection, originality check |
+| `/api/v1/seo` | SEO of a stored piece (RF-MKT-06): focus keyword, SEO title, meta description, slug, evaluation and AI suggestions |
 | `/api/v1/analytics` | Content analytics (RF-MKT-11): metrics per published piece, period summary, CSV import |
 | `/api/v1/reviews` | Review and approval workflow (RF-MKT-05/10): submit → review → approve, shared review queue, roles from Keycloak |
 | `/api/v1/jobs/{id}` | Poll async job status and progress |
