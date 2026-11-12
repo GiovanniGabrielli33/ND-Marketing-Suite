@@ -293,7 +293,13 @@ async def _without_invented_figures(text: str, allowed: str, is_html: bool, chan
     remaining = invented_figures(fixed, allowed)
     if remaining:
         logger.warning("adapt %s: figures still unsupported after correction: %s", channel, remaining)
-    # Keep the correction only if it helped and did not wipe the text.
+    # Keep the correction only if it helped and did not cut the text: a rewrite
+    # that comes back shorter or unfinished would replace a complete document.
+    shortened = len(_plain(fixed)) < 0.85 * len(_plain(text))
+    truncated = is_html and content_agents.looks_truncated(fixed)
+    if shortened or truncated:
+        logger.warning("adapt %s: figure correction came back cut — keeping the original", channel)
+        return text
     return fixed if fixed.strip() and len(remaining) < len(figures) else text
 
 

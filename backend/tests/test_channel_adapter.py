@@ -234,3 +234,15 @@ async def test_figures_from_the_marketer_instructions_are_allowed(ca):
     with _chat("Webinar el 28 de octubre con 50 cupos. #IA") as chat:
         out = await ca.adapt("x", SOURCE, instructions="Invita al webinar del 28 de octubre, 50 cupos")
     assert out["content"].startswith("Webinar el 28") and chat.await_count == 1
+
+
+
+@pytest.mark.asyncio
+async def test_a_cut_figure_correction_never_replaces_the_blog_post(ca):
+    """The corrective pass rewrites the whole document; if that rewrite comes back
+    cut, the complete original is kept (the invented figure is only logged)."""
+    with_figure = ARTICLE_HTML.replace("</p>", " Reduce el ciclo un 37 %.</p>", 1)
+    cut_fix = with_figure.replace(" Reduce el ciclo un 37 %.", "")[: len(with_figure) // 2]
+    with _chat(with_figure, cut_fix):
+        out = await ca.adapt("blog", SOURCE, "Español")
+    assert out["content"] == with_figure
