@@ -343,6 +343,11 @@ class ReviewQueueRepo(FirestoreRepo):
     collection = "review_queue"
 
 
+class AgentRunsRepo(FirestoreRepo):
+    """Runs of the multi-agent pipeline (RF-MKT-03): brief, stages and hand-offs."""
+    collection = "agent_runs"
+
+
 class SettingsRepo(FirestoreRepo):
     collection = "settings"
 
@@ -363,3 +368,4 @@ publications_repo = PublicationsRepo()
 brand_assets_repo = BrandAssetsRepo()
 settings_repo   = SettingsRepo()
 review_queue_repo = ReviewQueueRepo()
+agent_runs_repo = AgentRunsRepo()

@@ -20,6 +20,7 @@ celery_app = Celery(
         "app.workers.tasks.content_tasks",
         "app.workers.tasks.asset_tasks",
         "app.workers.tasks.publication_tasks",
+        "app.workers.tasks.orchestration_tasks",
     ],
 )
 
