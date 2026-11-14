@@ -31,6 +31,8 @@ import PublicationDetail    from '@/pages/publications/PublicationDetail'
 import LibraryPage          from '@/pages/library/LibraryPage'
 import Analytics            from '@/pages/analytics/Analytics'
 import ReviewQueue          from '@/pages/reviews/ReviewQueue'
+import Orchestration        from '@/pages/orchestration/Orchestration'
+import RunDetail            from '@/pages/orchestration/RunDetail'
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -102,6 +104,8 @@ export default function App() {
                 {/* Content analytics (RF-MKT-11) */}
                 <Route path="/analytics"            element={<Analytics />} />
                 <Route path="/reviews"              element={<ReviewQueue />} />
+                <Route path="/orchestration"        element={<Orchestration />} />
+                <Route path="/orchestration/:id"    element={<RunDetail />} />
 
                 {/* Marketing Assets */}
                 <Route path="/library"              element={<LibraryPage />} />

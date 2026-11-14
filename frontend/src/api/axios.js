@@ -221,6 +221,17 @@ export const chatApi = {
 }
 
 // Content analysis
+// Multi-agent orchestration (RF-MKT-03): research → writing → SEO → design
+export const orchestrationApi = {
+  list:        ()          => api.get('/orchestration/runs'),
+  get:         (id)        => api.get(`/orchestration/runs/${id}`),
+  create:      (data)      => api.post('/orchestration/runs', data),
+  editDossier: (id, data)  => api.put(`/orchestration/runs/${id}/dossier`, data),
+  continue:    (id)        => api.post(`/orchestration/runs/${id}/continue`),
+  retry:       (id)        => api.post(`/orchestration/runs/${id}/retry`),
+  remove:      (id)        => api.delete(`/orchestration/runs/${id}`),
+}
+
 // SEO of a stored piece (RF-MKT-06): kind = chapter | asset | publication
 export const seoApi = {
   get:     (kind, id, bookId)       => api.get(`/seo/${kind}/${id}`, { params: bookId ? { bookId } : {} }),
