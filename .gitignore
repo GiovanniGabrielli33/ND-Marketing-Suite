@@ -30,3 +30,6 @@ _sonar/coverage.xml
 backend/=*
 *.bak
 *.bak_*
+
+# Keycloak: raw export before review (scripts/keycloak/exportar_realm.ps1)
+keycloak/*.raw.json
