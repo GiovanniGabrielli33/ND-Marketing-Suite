@@ -8,14 +8,13 @@ import toast from "react-hot-toast";
 import {
   Save, Plug, Bot, Share2, Key, Radar, Search, Mail,
   SlidersHorizontal, Plus, Trash2, TestTube2, Check,
-  AlertCircle, GripVertical, ToggleLeft, ToggleRight,
+  AlertCircle, ToggleLeft, ToggleRight,
   Clock, Shield, Globe, Rss, Code, Webhook, Sparkles,
 } from "lucide-react";
 
 import { settingsApi, pipelineApi, getErrorMessage } from "@/api/axios";
 import { Button } from "@/components/ui/Button";
 import { Spinner } from "@/components/ui/Spinner";
-import { Badge } from "@/components/ui/Badge";
 import TagInput from "@/components/ui/TagInput";
 import Modal from "@/components/ui/Modal";
 
@@ -345,11 +344,6 @@ export default function Settings() {
   const updSmtp = (field) => (e) =>
     setPipeline((prev) => ({ ...prev, smtp: { ...prev.smtp, [field]: e.target.value } }));
 
-  const updAutomation = (field) => (e) =>
-    setPipeline((prev) => ({
-      ...prev,
-      automation: { ...prev.automation, [field]: typeof e === "object" ? e.target.value : e },
-    }));
 
   const handleSourceSave = (sourceData) => {
     setPipeline((prev) => {

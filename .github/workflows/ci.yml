@@ -83,8 +83,9 @@ jobs:
       - name: Install dependencies
         run: npm install --no-audit --no-fund
 
+      # ESLint 9 (eslint.config.js): recommended + React + rules of hooks; any warning fails the job.
       - name: Lint
-        run: npm run lint || true
+        run: npm run lint
 
       - name: Build
         run: npm run build

@@ -5,7 +5,7 @@
 import { useQuery } from "@tanstack/react-query";
 import {
   AreaChart, Area, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip,
-  ResponsiveContainer, PieChart, Pie, Cell, Legend,
+  ResponsiveContainer, PieChart, Pie, Cell,
 } from "recharts";
 import { BookOpen, FileText, Users, TrendingUp, Download } from "lucide-react";
 import { format, subDays } from "date-fns";

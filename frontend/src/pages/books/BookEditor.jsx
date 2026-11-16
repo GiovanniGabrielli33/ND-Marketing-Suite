@@ -17,7 +17,7 @@
  */
 import { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import { useParams, useNavigate, useSearchParams } from "react-router-dom";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import toast from "react-hot-toast";
 
 // TipTap
@@ -30,12 +30,8 @@ import {
   Save,
   Wand2,
   ChevronLeft,
-  ChevronRight,
-  BarChart2,
   RefreshCw,
-  Copy,
   Check,
-  BookOpen,
   AlignLeft,
   Loader2,
   Maximize2,
@@ -52,7 +48,6 @@ import { booksApi, publishingApi, personalizationApi, getErrorMessage, getBlobEr
 import { useJobPolling } from "@/hooks/useJobPolling";
 import Button from "@/components/ui/Button";
 import Badge from "@/components/ui/Badge";
-import { Spinner } from "@/components/ui/Spinner";
 import Modal from "@/components/ui/Modal";
 import EditorToolbar from "@/components/editor/EditorToolbar";
 import ReviewBar, { ReviewDot } from "@/components/review/ReviewBar";
@@ -662,7 +657,9 @@ export default function BookEditor() {
       setIsDirty(false);
       setRefinedContent(null);
     }
-  }, [activeChapter?.id, editor]);
+    // Only when another chapter is opened: re-running on every save of the same
+    // chapter would overwrite what the user is typing.
+  }, [activeChapter?.id, editor]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ── Auto-save ─────────────────────────────────────────────────────────────
   const saveCurrentChapter = useCallback(async (silent = false) => {
