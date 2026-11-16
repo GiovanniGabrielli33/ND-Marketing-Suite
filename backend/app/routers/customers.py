@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import csv
+import logging
 import io
 from typing import Optional
 
@@ -13,6 +14,8 @@ from app.schemas.customer import (
     CustomerCreate, CustomerUpdate, CustomerOut, CustomerListResponse,
 )
 from app.services.firestore_service import customers_repo
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/customers", tags=["Customers"])
 
@@ -98,6 +101,9 @@ async def delete_customer(
 
 # ── CSV import ────────────────────────────────────────────────────────────────
 REQUIRED_CSV_COLUMNS = {"name", "email"}
+MAX_CSV_BYTES = 2 * 1024 * 1024   # ~20k customers; the file is read into memory
+MAX_CSV_ROWS = 2_000              # one Firestore write per row
+MAX_REPORTED_ERRORS = 50
 
 
 @router.post("/import", status_code=200)
@@ -116,7 +122,9 @@ async def import_customers_csv(
     if not (file.filename or "").lower().endswith(".csv"):
         raise HTTPException(status_code=400, detail="Only CSV files are supported.")
 
-    contents = await file.read()
+    contents = await file.read(MAX_CSV_BYTES + 1)
+    if len(contents) > MAX_CSV_BYTES:
+        raise HTTPException(status_code=413, detail="The CSV file is larger than 2 MB.")
     try:
         text = contents.decode("utf-8-sig")
     except UnicodeDecodeError:
@@ -151,6 +159,9 @@ async def import_customers_csv(
             }
             if not any(row.values()):
                 continue  # blank line
+            if line_no - 1 > MAX_CSV_ROWS:
+                errors.append(f"Only the first {MAX_CSV_ROWS} rows are imported; the rest were skipped.")
+                break
             try:
                 # Same validation as POST /customers (non-empty name, valid email).
                 customer = CustomerCreate(
@@ -167,9 +178,12 @@ async def import_customers_csv(
             try:
                 await customers_repo.create({**customer.model_dump(), "userId": user.sub})
                 imported += 1
-            except Exception as exc:  # noqa: BLE001
-                errors.append(f"Row {line_no}: {exc}")
+            except Exception:  # noqa: BLE001
+                logger.exception("customers import: row %d could not be saved", line_no)
+                errors.append(f"Row {line_no}: could not be saved, skipped.")
     except csv.Error as exc:
         errors.append(f"CSV parse error near line {reader.line_num}: {exc}")
 
+    if len(errors) > MAX_REPORTED_ERRORS:
+        errors = errors[:MAX_REPORTED_ERRORS] + [f"…and {len(errors) - MAX_REPORTED_ERRORS} more."]
     return {"imported": imported, "errors": errors}

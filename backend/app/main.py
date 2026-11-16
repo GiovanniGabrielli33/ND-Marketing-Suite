@@ -6,6 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from app.config import settings
+from app.middleware.body_limit import BodySizeLimitMiddleware
 from app.services.firestore_service import AIQuotaExceeded
 from app.routers import (
     health, books, jobs, proposals, customers,
@@ -21,6 +22,7 @@ app = FastAPI(
     description="Backend API for the NoonDalton AI Marketing Suite.",
     docs_url="/docs" if settings.app_debug else None,
     redoc_url="/redoc" if settings.app_debug else None,
+    openapi_url="/openapi.json" if settings.app_debug else None,
 )
 
 # ── CORS ──────────────────────────────────────────────────────────────────────
@@ -31,6 +33,10 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+# ── Request size: the largest legit body is a library upload (+1 MB of form
+# overhead); anything bigger is rejected before it is read.
+app.add_middleware(BodySizeLimitMiddleware, max_bytes=(settings.library_max_upload_mb + 1) * 1024 * 1024)
 
 # ── Too many AI jobs running for the user → 429 (raised by JobsRepo.create_job)
 @app.exception_handler(AIQuotaExceeded)

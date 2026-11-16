@@ -1,11 +1,12 @@
 """Chat router — stateless AI conversation endpoint backed by Gemini."""
 from __future__ import annotations
 
-from typing import List, Optional
+from typing import List, Literal, Optional
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from app.dependencies.auth import CurrentUser, get_current_user
+from app.schemas.limits import PROMPT, SHORT
 from app.services.gemini_service import chat_response
 from app.services.brand_service import brand_context, load_brand
 
@@ -13,14 +14,14 @@ router = APIRouter(prefix="/chat", tags=["Chat"])
 
 
 class ChatMessage(BaseModel):
-    role:    str   # "user" | "assistant"
-    content: str
+    role:    Literal["user", "assistant"]
+    content: str = Field(..., max_length=20_000)   # AI answers can be long
 
 
 class ChatRequest(BaseModel):
-    session_id: str
-    message:    str
-    history:    Optional[List[ChatMessage]] = []
+    session_id: str = Field(..., max_length=SHORT)
+    message:    str = Field(..., min_length=1, max_length=PROMPT)
+    history:    Optional[List[ChatMessage]] = Field(default_factory=list, max_length=20)
 
 
 class ChatResponse(BaseModel):
