@@ -9,7 +9,6 @@ Tasks:
 """
 from __future__ import annotations
 
-import asyncio
 import json
 import logging
 from typing import Any, Dict, Optional
@@ -17,15 +16,15 @@ from typing import Any, Dict, Optional
 from celery import Task
 
 from app.workers.celery_app import celery_app
+from app.workers.runner import run_sync
 from app.services import content_agents, gemini_service
 from app.services.firestore_service import assets_repo, jobs_repo
 
 logger = logging.getLogger(__name__)
 
 
-def _run(coro):
-    """Run an async coroutine from a sync Celery task."""
-    return asyncio.get_event_loop().run_until_complete(coro)
+# One shared event loop per worker process (see app/workers/runner.py).
+_run = run_sync
 
 
 # ── Content agents: article / newsletter / one-pager / whitepaper / posts ────

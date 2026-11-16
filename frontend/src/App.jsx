@@ -2,6 +2,7 @@
  * App.jsx — Root component.
  * Sets up React Query, Keycloak provider, router, and toast notifications.
  */
+import { lazy } from 'react'
 import { ReactKeycloakProvider } from '@react-keycloak/web'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
@@ -11,28 +12,30 @@ import keycloak             from '@/keycloak'
 import useAuthStore         from '@/store/authStore'
 import Layout               from '@/components/layout/Layout'
 import { FullPageSpinner }  from '@/components/ui/Spinner'
+import ErrorBoundary        from '@/components/ErrorBoundary'
 
-// Pages
-import Dashboard            from '@/pages/Dashboard'
-import BookList             from '@/pages/books/BookList'
-import BookWorkflow         from '@/pages/books/BookWorkflow'
-import BookEditor           from '@/pages/books/BookEditor'
-import ProposalList         from '@/pages/proposals/ProposalList'
-import CustomerList         from '@/pages/customers/CustomerList'
-import Reports              from '@/pages/reports/Reports'
-import Settings             from '@/pages/settings/Settings'
-import Chat                 from '@/pages/chat/Chat'
-import AssetList            from '@/pages/assets/AssetList'
-import TemplateList         from '@/pages/templates/TemplateList'
-import CampaignList         from '@/pages/campaigns/CampaignList'
-import CampaignDetail       from '@/pages/campaigns/CampaignDetail'
-import PublicationList      from '@/pages/publications/PublicationList'
-import PublicationDetail    from '@/pages/publications/PublicationDetail'
-import LibraryPage          from '@/pages/library/LibraryPage'
-import Analytics            from '@/pages/analytics/Analytics'
-import ReviewQueue          from '@/pages/reviews/ReviewQueue'
-import Orchestration        from '@/pages/orchestration/Orchestration'
-import RunDetail            from '@/pages/orchestration/RunDetail'
+// Pages — loaded on demand (code splitting): the first load only downloads the
+// shell, each page is fetched when it is opened.
+const Dashboard            = lazy(() => import('@/pages/Dashboard'))
+const BookList             = lazy(() => import('@/pages/books/BookList'))
+const BookWorkflow         = lazy(() => import('@/pages/books/BookWorkflow'))
+const BookEditor           = lazy(() => import('@/pages/books/BookEditor'))
+const ProposalList         = lazy(() => import('@/pages/proposals/ProposalList'))
+const CustomerList         = lazy(() => import('@/pages/customers/CustomerList'))
+const Reports              = lazy(() => import('@/pages/reports/Reports'))
+const Settings             = lazy(() => import('@/pages/settings/Settings'))
+const Chat                 = lazy(() => import('@/pages/chat/Chat'))
+const AssetList            = lazy(() => import('@/pages/assets/AssetList'))
+const TemplateList         = lazy(() => import('@/pages/templates/TemplateList'))
+const CampaignList         = lazy(() => import('@/pages/campaigns/CampaignList'))
+const CampaignDetail       = lazy(() => import('@/pages/campaigns/CampaignDetail'))
+const PublicationList      = lazy(() => import('@/pages/publications/PublicationList'))
+const PublicationDetail    = lazy(() => import('@/pages/publications/PublicationDetail'))
+const LibraryPage          = lazy(() => import('@/pages/library/LibraryPage'))
+const Analytics            = lazy(() => import('@/pages/analytics/Analytics'))
+const ReviewQueue          = lazy(() => import('@/pages/reviews/ReviewQueue'))
+const Orchestration        = lazy(() => import('@/pages/orchestration/Orchestration'))
+const RunDetail            = lazy(() => import('@/pages/orchestration/RunDetail'))
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -64,6 +67,7 @@ export default function App() {
   }
 
   return (
+    <ErrorBoundary fullPage>
     <ReactKeycloakProvider
       authClient={keycloak}
       initOptions={{ onLoad: 'login-required', checkLoginIframe: false }}
@@ -147,5 +151,6 @@ export default function App() {
         />
       </QueryClientProvider>
     </ReactKeycloakProvider>
+    </ErrorBoundary>
   )
 }

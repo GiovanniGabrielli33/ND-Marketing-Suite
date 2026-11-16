@@ -1,16 +1,19 @@
 /**
  * Main app shell — sidebar + topbar + page content.
  */
-import { useState } from 'react'
-import { Outlet } from 'react-router-dom'
+import { Suspense, useState } from 'react'
+import { Outlet, useLocation } from 'react-router-dom'
 import { Menu, Bell } from 'lucide-react'
 import Sidebar from './Sidebar'
 import { useAuth } from '@/hooks/useAuth'
+import ErrorBoundary from '@/components/ErrorBoundary'
+import { Spinner } from '@/components/ui/Spinner'
 
 export default function Layout() {
   const [collapsed,   setCollapsed]   = useState(false)
   const [mobileOpen,  setMobileOpen]  = useState(false)
   const { user } = useAuth()
+  const { pathname } = useLocation()
 
   return (
     <div className="min-h-screen bg-slate-50 flex">
@@ -56,7 +59,13 @@ export default function Layout() {
 
         {/* Page */}
         <main className="flex-1 p-4 lg:p-6">
-          <Outlet />
+          {/* A page that crashes shows a message; the menu keeps working and
+              navigating to another page clears the error. */}
+          <ErrorBoundary resetKey={pathname}>
+            <Suspense fallback={<div className="flex justify-center py-24"><Spinner size={28} /></div>}>
+              <Outlet />
+            </Suspense>
+          </ErrorBoundary>
         </main>
       </div>
     </div>

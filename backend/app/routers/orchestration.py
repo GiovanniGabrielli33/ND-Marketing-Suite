@@ -19,7 +19,7 @@ from app.dependencies.auth import CurrentUser, get_current_user
 from app.schemas.orchestration import DossierEdit, RunCreate, RunList, RunOut
 from app.services import content_agents
 from app.services import orchestrator as orch
-from app.services.firestore_service import agent_runs_repo, books_repo, jobs_repo
+from app.services.firestore_service import AIQuotaExceeded, agent_runs_repo, books_repo, jobs_repo
 from app.workers.tasks.orchestration_tasks import task_run_orchestration
 
 router = APIRouter(prefix="/orchestration", tags=["Orchestration"])
@@ -64,7 +64,11 @@ async def create_run(body: RunCreate, user: CurrentUser = Depends(get_current_us
         "pauseAfterResearch": body.pauseAfterResearch, "stages": _new_stages(),
         "assetId": None, "infographicAssetId": None, "error": None,
     })
-    return await _start(run, user, "research")
+    try:
+        return await _start(run, user, "research")
+    except AIQuotaExceeded:
+        await agent_runs_repo.delete(run["id"])          # no run stuck "queued" without a job
+        raise
 
 
 @router.get("/runs", response_model=RunList)

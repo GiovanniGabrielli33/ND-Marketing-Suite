@@ -12,7 +12,6 @@ import { Button }   from '@/components/ui/Button'
 import { Badge }    from '@/components/ui/Badge'
 import { Spinner }  from '@/components/ui/Spinner'
 import { Card }     from '@/components/ui/Card'
-import { Input }    from '@/components/ui/Input'
 
 // A bare `/books/:id` route doesn't exist — route to the content editor once
 // there's generated content to edit, otherwise back into the creation

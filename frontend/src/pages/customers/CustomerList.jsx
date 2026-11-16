@@ -12,7 +12,6 @@ import { customersApi, getErrorMessage } from "@/api/axios";
 import Button from "@/components/ui/Button";
 import { Spinner } from "@/components/ui/Spinner";
 import Modal from "@/components/ui/Modal";
-import { Input } from "@/components/ui/Input";
 
 // ── New customer form ────────────────────────────────────────────────────────
 function NewCustomerModal({ open, onClose }) {

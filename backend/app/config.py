@@ -66,6 +66,11 @@ class Settings(BaseSettings):
     google_application_credentials: str = ""
     firestore_database: str = "(default)"
 
+    # ── AI jobs per user ──────────────────────────────────────────────────────
+    # How many AI jobs one user can have running at the same time, so one person
+    # cannot fill the Celery queue and make everyone else wait.
+    ai_max_active_jobs: int = 3
+
     # ── LLM provider ──────────────────────────────────────────────────────────
     # Both are reached through their OpenAI-compatible endpoints with the same
     # client; switch with LLM_PROVIDER in .env (no code change).

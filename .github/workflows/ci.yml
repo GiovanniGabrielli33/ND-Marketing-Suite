@@ -42,8 +42,9 @@ jobs:
       - name: Lint with ruff
         run: pip install ruff && ruff check app/ --select E4,E7,E9,F
 
-      - name: Type check with mypy (informativo)
-        run: pip install mypy && mypy app/ --ignore-missing-imports || true
+      # backend/mypy.ini: pydantic plugin, third-party libs without stubs ignored.
+      - name: Type check with mypy
+        run: pip install "mypy>=1.13" && mypy app/
 
       - name: Run tests
         env:
@@ -83,8 +84,9 @@ jobs:
       - name: Install dependencies
         run: npm install --no-audit --no-fund
 
+      # ESLint 9 (eslint.config.js): recommended + React + rules of hooks; any warning fails the job.
       - name: Lint
-        run: npm run lint || true
+        run: npm run lint
 
       - name: Build
         run: npm run build

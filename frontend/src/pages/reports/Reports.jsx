@@ -1,14 +1,15 @@
 /**
  * Reports — KPI dashboard with Recharts visualisations.
- * Shows: total books, content generated, proposals sent, customer count + trend charts.
+ * Shows: total books, chapters, proposals and customers, plus real activity,
+ * status and content-type charts (empty states when there is no data).
  */
 import { useQuery } from "@tanstack/react-query";
 import {
   AreaChart, Area, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip,
-  ResponsiveContainer, PieChart, Pie, Cell, Legend,
+  ResponsiveContainer, PieChart, Pie, Cell,
 } from "recharts";
 import { BookOpen, FileText, Users, TrendingUp, Download } from "lucide-react";
-import { format, subDays } from "date-fns";
+import { format, parseISO } from "date-fns";
 import { es } from "date-fns/locale";
 import toast from "react-hot-toast";
 
@@ -48,8 +49,12 @@ const ChartSection = ({ title, children }) => (
   </div>
 );
 
+const Empty = ({ text }) => (
+  <p className="text-sm text-gray-400 text-center py-12">{text}</p>
+);
+
 export default function Reports() {
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ["reports-overview"],
     queryFn: () => reportsApi.overview().then((r) => r.data),
   });
@@ -57,7 +62,7 @@ export default function Reports() {
   const exportReport = async () => {
     try {
       const res = await reportsApi.export({ format: "xlsx" });
-      const url = window.URL.createObjectURL(new Blob([res.data]));
+      const url = window.URL.createObjectURL(res.data);
       const a = document.createElement("a");
       a.href = url;
       a.download = `nd-report-${format(new Date(), "yyyy-MM-dd")}.xlsx`;
@@ -69,36 +74,23 @@ export default function Reports() {
   };
 
   if (isLoading) return <div className="flex justify-center py-20"><Spinner /></div>;
+  if (isError) {
+    return (
+      <div className="p-6 max-w-6xl mx-auto text-center py-20 space-y-3">
+        <p className="text-sm text-gray-500">No se pudieron cargar los informes.</p>
+        <Button variant="secondary" onClick={() => refetch()}>Reintentar</Button>
+      </div>
+    );
+  }
 
-  // Fallback demo data if API doesn't yet return real data
-  const kpis = data?.kpis ?? {
-    totalBooks: 12,
-    chaptersGenerated: 87,
-    proposalsSent: 5,
-    totalCustomers: 34,
-  };
-
-  const activityData = data?.activityByDay ?? Array.from({ length: 14 }, (_, i) => ({
-    date: format(subDays(new Date(), 13 - i), "d MMM", { locale: es }),
-    libros: Math.floor(Math.random() * 3),
-    propuestas: Math.floor(Math.random() * 2),
-    capítulos: Math.floor(Math.random() * 8),
+  const kpis = data?.kpis ?? {};
+  const activityData = (data?.activityByDay ?? []).map((d) => ({
+    ...d,
+    date: format(parseISO(d.date), "d MMM", { locale: es }),
   }));
-
-  const booksByStatus = data?.booksByStatus ?? [
-    { name: "Borrador",    value: 3 },
-    { name: "Generado",    value: 6 },
-    { name: "Publicado",   value: 2 },
-    { name: "Pendiente",   value: 1 },
-  ];
-
-  const contentTypeDist = data?.contentTypeDist ?? [
-    { type: "eBook",          count: 5 },
-    { type: "White Paper",    count: 3 },
-    { type: "Guía práctica",  count: 2 },
-    { type: "Caso de estudio",count: 1 },
-    { type: "Informe",        count: 1 },
-  ];
+  const hasActivity = activityData.some((d) => d.libros || d.propuestas);
+  const booksByStatus = data?.booksByStatus ?? [];
+  const contentTypeDist = data?.contentTypeDist ?? [];
 
   return (
     <div className="p-6 max-w-6xl mx-auto space-y-6">
@@ -117,12 +109,13 @@ export default function Reports() {
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <KpiCard icon={BookOpen}  label="Libros totales"       value={kpis.totalBooks}          sub="activos en la plataforma" color="primary" />
         <KpiCard icon={TrendingUp} label="Capítulos generados" value={kpis.chaptersGenerated}   sub="con IA" color="teal" />
-        <KpiCard icon={FileText}  label="Propuestas enviadas"  value={kpis.proposalsSent}       sub="este mes" color="amber" />
+        <KpiCard icon={FileText}  label="Propuestas enviadas"  value={kpis.proposalsSent}       sub="en total" color="amber" />
         <KpiCard icon={Users}     label="Clientes registrados" value={kpis.totalCustomers}      sub="en CRM" color="violet" />
       </div>
 
       {/* Activity chart */}
-      <ChartSection title="Actividad de los últimos 14 días">
+      <ChartSection title="Creados en los últimos 14 días">
+        {!hasActivity ? <Empty text="Sin libros ni propuestas creados en estos días." /> : (
         <ResponsiveContainer width="100%" height={220}>
           <AreaChart data={activityData} margin={{ top: 5, right: 10, bottom: 0, left: -20 }}>
             <defs>
@@ -130,25 +123,27 @@ export default function Reports() {
                 <stop offset="5%" stopColor="#6366f1" stopOpacity={0.2} />
                 <stop offset="95%" stopColor="#6366f1" stopOpacity={0} />
               </linearGradient>
-              <linearGradient id="gCapitulos" x1="0" y1="0" x2="0" y2="1">
+              <linearGradient id="gPropuestas" x1="0" y1="0" x2="0" y2="1">
                 <stop offset="5%" stopColor="#0d9488" stopOpacity={0.2} />
                 <stop offset="95%" stopColor="#0d9488" stopOpacity={0} />
               </linearGradient>
             </defs>
             <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" />
             <XAxis dataKey="date" tick={{ fontSize: 11, fill: "#94a3b8" }} />
-            <YAxis tick={{ fontSize: 11, fill: "#94a3b8" }} />
+            <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: "#94a3b8" }} />
             <Tooltip contentStyle={{ borderRadius: 8, border: "1px solid #e2e8f0", fontSize: 12 }} />
             <Area type="monotone" dataKey="libros"    stroke="#6366f1" fill="url(#gLibros)"    strokeWidth={2} name="Libros" />
-            <Area type="monotone" dataKey="capítulos" stroke="#0d9488" fill="url(#gCapitulos)" strokeWidth={2} name="Capítulos" />
+            <Area type="monotone" dataKey="propuestas" stroke="#0d9488" fill="url(#gPropuestas)" strokeWidth={2} name="Propuestas" />
           </AreaChart>
         </ResponsiveContainer>
+        )}
       </ChartSection>
 
       {/* Bottom row */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Books by status */}
         <ChartSection title="Libros por estado">
+          {booksByStatus.length === 0 ? <Empty text="Todavía no hay libros." /> : (
           <div className="flex items-center gap-4">
             <ResponsiveContainer width="50%" height={160}>
               <PieChart>
@@ -171,10 +166,12 @@ export default function Reports() {
               ))}
             </div>
           </div>
+          )}
         </ChartSection>
 
         {/* Content type distribution */}
         <ChartSection title="Tipos de contenido creados">
+          {contentTypeDist.length === 0 ? <Empty text="Ningún libro tiene tipo de contenido." /> : (
           <ResponsiveContainer width="100%" height={180}>
             <BarChart data={contentTypeDist} layout="vertical" margin={{ left: 10, right: 10 }}>
               <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" horizontal={false} />
@@ -184,6 +181,7 @@ export default function Reports() {
               <Bar dataKey="count" fill="#6366f1" radius={[0, 4, 4, 0]} name="Libros" />
             </BarChart>
           </ResponsiveContainer>
+          )}
         </ChartSection>
       </div>
     </div>

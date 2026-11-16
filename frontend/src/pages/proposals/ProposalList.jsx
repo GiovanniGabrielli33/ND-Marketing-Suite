@@ -7,7 +7,7 @@ import { Link } from "react-router-dom";
 import { format } from "date-fns";
 import { es } from "date-fns/locale";
 import toast from "react-hot-toast";
-import { Plus, Download, Trash2, FileText, Wand2, Search } from "lucide-react";
+import { Plus, Download, Trash2, FileText, Search } from "lucide-react";
 
 import { proposalsApi } from "@/api/axios";
 import Button from "@/components/ui/Button";

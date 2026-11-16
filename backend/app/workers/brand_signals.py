@@ -10,13 +10,13 @@ so guidelines never leak between users/tasks on the same worker process.
 """
 from __future__ import annotations
 
-import asyncio
 import logging
 
 from celery.signals import task_postrun, task_prerun
 
 from app.services.brand_service import activate_brand, deactivate_brand, load_brand
 from app.services.firestore_service import jobs_repo
+from app.workers.runner import run_sync
 
 logger = logging.getLogger(__name__)
 
@@ -34,7 +34,7 @@ def _activate_brand_for_task(task_id=None, task=None, args=None, kwargs=None, **
     brand = None
     if isinstance(job_id, str):
         try:
-            brand = asyncio.get_event_loop().run_until_complete(_brand_for_job(job_id))
+            brand = run_sync(_brand_for_job(job_id))
         except Exception:
             # Never block generation because guidelines couldn't be loaded.
             logger.exception("Brand guidelines: could not load for job=%s", job_id)

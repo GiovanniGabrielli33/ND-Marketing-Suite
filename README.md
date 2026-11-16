@@ -149,21 +149,24 @@ docker compose up --build
 Services started:
 - **API**: http://localhost:8000 (FastAPI + Swagger at /docs)
 - **Frontend**: http://localhost:5173 (Vite dev server)
-- **Keycloak**: http://localhost:8080 (admin/admin)
+- **Keycloak**: http://localhost:8080 (admin console; reachable only from this machine)
 - **Flower** (Celery monitor): http://localhost:5555
 - **Redis**: localhost:6379
 
 ### 3. Configure Keycloak
 
-1. Open http://localhost:8080/admin → login admin/admin
-2. Create realm: `nd-marketing`
-3. Create client: `nd-frontend` (public, redirect URI: `http://localhost:5173/*`)
-4. Create client: `nd-backend` (confidential)
-5. Create a test user with password
-6. Approval workflow (RF-MKT-10), optional: `powershell -ExecutionPolicy Bypass -File scripts\keycloak\roles_aprobacion.ps1`
-   creates the realm roles `redactor`, `revisor` and `aprobador` and one test user per role
-   (`rita.redactora`, `ruben.revisor`, `ana.aprobadora`; the password is asked at runtime).
-   A user without any of these roles works in individual mode and approves their own content.
+The realm is versioned in `keycloak/import/realm-nd-marketing.json` (settings, clients
+`nd-frontend` / `nd-backend`, realm roles; **no users, no secrets**). On a fresh install
+`docker compose up` imports it automatically (`start-dev --import-realm`); an existing realm
+is never overwritten.
+
+1. Open http://localhost:8080/admin (admin console, only on this machine) and create your user
+   in the `nd-marketing` realm.
+2. Approval workflow (RF-MKT-10), optional: `powershell -ExecutionPolicy Bypass -File scripts\keycloak\roles_aprobacion.ps1`
+   creates one test user per role (`rita.redactora`, `ruben.revisor`, `ana.aprobadora`; the
+   password is asked at runtime). A user without any of these roles works in individual mode.
+3. After changing the realm (new client, role, setting), refresh the backup with
+   `scripts\keycloak\exportar_realm.ps1` and review the raw export before replacing the versioned file.
 
 ### 4. Run backend directly (without Docker)
 

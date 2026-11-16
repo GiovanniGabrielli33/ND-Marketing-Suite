@@ -5,7 +5,7 @@ from datetime import datetime
 from enum import Enum
 from typing import List, Optional
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, ConfigDict
 
 # Upper bound for an AI-generated outline (wizard selector + generate endpoint).
 MAX_CHAPTERS = 15
@@ -65,15 +65,13 @@ class ChapterOut(ChapterBase):
     created_at:       datetime = Field(alias="createdAt")
     updated_at:       datetime = Field(alias="updatedAt")
 
-    class Config:
-        populate_by_name = True
+    model_config = ConfigDict(populate_by_name=True)
 
 
 class ChapterReorder(BaseModel):
     chapter_ids: List[str] = Field(..., alias="chapterIds", min_length=1)
 
-    class Config:
-        populate_by_name = True
+    model_config = ConfigDict(populate_by_name=True)
 
 
 class ChapterContentSave(BaseModel):
@@ -100,8 +98,7 @@ class BookCreate(BaseModel):
     # How many chapters the user asked for in the wizard (the AI outline uses it).
     chapter_count:   int            = Field(5, ge=1, le=MAX_CHAPTERS, alias="chapterCount")
 
-    class Config:
-        populate_by_name = True
+    model_config = ConfigDict(populate_by_name=True)
 
 
 class BookUpdate(BaseModel):
@@ -113,8 +110,7 @@ class BookUpdate(BaseModel):
     target_audience: Optional[str]       = Field(None, alias="targetAudience")
     chapter_count:   Optional[int]       = Field(None, ge=1, le=MAX_CHAPTERS, alias="chapterCount")
 
-    class Config:
-        populate_by_name = True
+    model_config = ConfigDict(populate_by_name=True)
 
 
 class BookOut(BaseModel):
@@ -131,8 +127,7 @@ class BookOut(BaseModel):
     created_at:      datetime = Field(alias="createdAt")
     updated_at:      datetime = Field(alias="updatedAt")
 
-    class Config:
-        populate_by_name = True
+    model_config = ConfigDict(populate_by_name=True)
 
 
 class BookListItem(BaseModel):
@@ -143,8 +138,7 @@ class BookListItem(BaseModel):
     created_at:    datetime = Field(alias="createdAt")
     updated_at:    datetime = Field(alias="updatedAt")
 
-    class Config:
-        populate_by_name = True
+    model_config = ConfigDict(populate_by_name=True)
 
 
 class BookListResponse(BaseModel):
@@ -161,8 +155,7 @@ class GenerateChaptersRequest(BaseModel):
     # the new outline REPLACES them (content, translations and variants included).
     replace:       bool = False
 
-    class Config:
-        populate_by_name = True
+    model_config = ConfigDict(populate_by_name=True)
 
 
 class GenerateContentRequest(BaseModel):
@@ -173,8 +166,7 @@ class GenerateContentRequest(BaseModel):
     # what the user already edited.
     only_missing: bool         = Field(False, alias="onlyMissing")
 
-    class Config:
-        populate_by_name = True
+    model_config = ConfigDict(populate_by_name=True)
 
 
 class RefineContentRequest(BaseModel):
@@ -183,5 +175,4 @@ class RefineContentRequest(BaseModel):
     # Falls back to the stored chapter content when omitted.
     current_content: Optional[str] = Field(None, max_length=200_000, alias="currentContent")
 
-    class Config:
-        populate_by_name = True
+    model_config = ConfigDict(populate_by_name=True)

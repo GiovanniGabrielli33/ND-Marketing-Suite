@@ -5,7 +5,7 @@ from datetime import datetime
 from enum import Enum
 from typing import Any, Optional
 
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict
 
 
 class JobStatus(str, Enum):
@@ -26,8 +26,7 @@ class JobOut(BaseModel):
     created_at:  datetime
     updated_at:  datetime
 
-    class Config:
-        populate_by_name = True
+    model_config = ConfigDict(populate_by_name=True)
 
 
 class JobAccepted(BaseModel):

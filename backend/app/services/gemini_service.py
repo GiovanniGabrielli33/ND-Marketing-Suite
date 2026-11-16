@@ -145,7 +145,7 @@ async def _raw_completion(
         try:
             response = await _client.chat.completions.create(
                 model=model_name or llm.model,
-                messages=messages,
+                messages=messages,  # type: ignore[arg-type]  # plain role/content dicts
                 temperature=llm.temperature,
                 top_p=llm.top_p,
                 max_tokens=llm.max_tokens,

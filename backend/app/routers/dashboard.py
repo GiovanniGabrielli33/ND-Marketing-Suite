@@ -149,7 +149,7 @@ def _activity(books: List[dict], assets: List[dict], campaigns: List[dict]) -> L
     feed = (
         [{"kind": "book", "title": b.get("title"), "status": b.get("status"),
           "at": b.get("updatedAt"), "link": f"/books/{b['id']}/editor"} for b in books]
-        + [{"kind": "asset", "subtype": a.get("type"), "label": ASSET_LABEL.get(a.get("type"), "Contenido"),
+        + [{"kind": "asset", "subtype": a.get("type"), "label": ASSET_LABEL.get(a.get("type") or "", "Contenido"),
             "title": a.get("title"), "status": a.get("status"),
             "at": a.get("updatedAt") or a.get("createdAt"), "link": f"/assets?open={a['id']}"} for a in assets]
         + [{"kind": "campaign", "title": c.get("name"), "status": c.get("status"),

@@ -96,6 +96,8 @@ async def test_writer_works_from_the_dossier(orch):
     prompt = chat.await_args_list[0].args[0][-1]["content"]
     assert "RESEARCH DOSSIER" in prompt and "63%" in prompt and "90%" not in prompt
     assert "Qué medir" in prompt and "FOCUS KEYWORD: calificar leads" in prompt
+    assert 'focus keyword is "calificar leads"' in prompt and "8 to 12 different sentences" in prompt
+    assert orch.keyword_rule("") == ""
     assert out["title"] == "Calificación de leads con IA para pymes" and out["words"] > 200
     assert "Borrador «Calificación" in orch.writing_summary(out)
 
@@ -114,7 +116,7 @@ async def test_seo_agent_rewrites_against_failed_checks_and_keeps_the_better_ver
     with _llm_by_role([longer], META) as chat:
         out = await orch.seo_review(short, "Calificación de leads con IA", "calificar leads", "Español", "fuente")
     fix_prompt = chat.await_args_list[0].args[0][0]["content"]
-    assert "Extensión" in fix_prompt and "COMPLETE article" in fix_prompt
+    assert "Extensión" in fix_prompt and "COMPLETE article" in fix_prompt and "at least as" in fix_prompt
     assert out["rewritten"] and out["rounds"] >= 1 and out["html"] == longer
     assert out["scoreAfter"] > out["scoreBefore"]
     assert out["seo"]["metaDescription"].startswith("Aprende") and out["seo"]["slug"] == "calificar-leads-ia"

@@ -1,7 +1,7 @@
 """Templates router — manage reusable prompt/content templates."""
 from __future__ import annotations
 
-from typing import Optional
+from typing import List, Optional
 from fastapi import APIRouter, Depends, HTTPException, Query
 
 from app.dependencies.auth import CurrentUser, get_current_user
@@ -48,7 +48,7 @@ async def list_templates(
 
     public_templates = []
     if include_public:
-        pub_filters = [("isPublic", "==", True)]
+        pub_filters: List[tuple] = [("isPublic", "==", True)]
         if template_type:
             pub_filters.append(("type", "==", template_type))
         public_templates = await templates_repo.list(

@@ -65,7 +65,7 @@ async def _fetch(kind: str, item_id: str, book_id: Optional[str],
 
 
 async def _load(kind: ReviewKind, item_id: str, book_id: Optional[str],
-                actor: review.Actor) -> Tuple[Dict[str, Any], str, Dict[str, Any]]:
+                actor: review.Actor) -> Tuple[Dict[str, Any], Optional[str], Dict[str, Any]]:
     doc, owner_id, ctx = await _fetch(kind.value, item_id, book_id)
     if not doc:
         what = {"chapter": "Chapter", "asset": "Asset", "publication": "Publication"}[kind.value]
@@ -137,7 +137,7 @@ async def queue(
     for e in entries[:QUEUE_LIMIT]:
         doc, _, ctx = await _fetch(e["kind"], e["itemId"], e.get("bookId"), cache)
         status = review.status_of(e["kind"], doc) if doc else None
-        if status != e.get("stage"):               # edited, withdrawn or deleted since: drop it
+        if doc is None or status is None or status != e.get("stage"):   # edited, withdrawn or deleted since: drop it
             await review_queue_repo.delete(e["id"])
             continue
         title, detail = _title_and_detail(e["kind"], doc, ctx)
@@ -194,7 +194,7 @@ async def decide(
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
     if kind == ReviewKind.chapter:
-        await books_repo.update_chapter(body.bookId, item_id, {"review": stored})
+        await books_repo.update_chapter(body.bookId or "", item_id, {"review": stored})   # bookId checked in _fetch
     elif kind == ReviewKind.asset:
         await assets_repo.update(item_id, {"review": stored})
     else:

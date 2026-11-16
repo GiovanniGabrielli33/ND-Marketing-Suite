@@ -138,7 +138,7 @@ def _body_html(pub: Dict[str, Any]) -> str:
 
 
 def to_txt(pub: Dict[str, Any]) -> str:
-    body = html_to_text(pub.get("content")) if _is_document(pub) else (pub.get("content") or "").strip() + "\n"
+    body = html_to_text(pub.get("content") or "") if _is_document(pub) else (pub.get("content") or "").strip() + "\n"
     if pub.get("channel") == "email":
         head = [f"Asunto: {pub.get('subject') or ''}"]
         if pub.get("preheader"):
@@ -150,7 +150,7 @@ def to_txt(pub: Dict[str, Any]) -> str:
 def to_markdown(pub: Dict[str, Any]) -> str:
     if not _is_document(pub):
         return (pub.get("content") or "").strip() + "\n"
-    body = html_to_markdown(pub.get("content"))
+    body = html_to_markdown(pub.get("content") or "")
     meta = _seo_meta(pub)
     if meta:                                           # RF-MKT-06: front matter for blog platforms
         lines = ["---"] + [f'{k}: "{v.replace(chr(34), chr(39))}"' for k, v in meta.items()] + ["---", ""]
@@ -197,7 +197,7 @@ def to_eml(pub: Dict[str, Any]) -> bytes:
     msg = EmailMessage()
     msg["Subject"] = pub.get("subject") or pub.get("title") or ""
     msg["X-Unsent"] = "1"                      # Outlook: open as an editable draft
-    msg.set_content(html_to_text(pub.get("content")))
+    msg.set_content(html_to_text(pub.get("content") or ""))
     pre = pub.get("preheader")
     hidden = (f'<span style="display:none;max-height:0;overflow:hidden">{html.escape(pre)}</span>\n'
               if pre else "")

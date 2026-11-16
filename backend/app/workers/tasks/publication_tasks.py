@@ -7,7 +7,6 @@ Tasks:
 """
 from __future__ import annotations
 
-import asyncio
 import logging
 from typing import Any, Dict
 
@@ -17,13 +16,13 @@ from app.schemas.publication import MAX_HISTORY
 from app.services import channel_adapter
 from app.services.firestore_service import jobs_repo, now_utc, publications_repo
 from app.workers.celery_app import celery_app
+from app.workers.runner import run_sync
 
 logger = logging.getLogger(__name__)
 
 
-def _run(coro):
-    """Run an async coroutine from a sync Celery task."""
-    return asyncio.get_event_loop().run_until_complete(coro)
+# One shared event loop per worker process (see app/workers/runner.py).
+_run = run_sync
 
 
 @celery_app.task(bind=True, max_retries=2, default_retry_delay=15, queue="llm")
