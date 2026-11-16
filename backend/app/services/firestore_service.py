@@ -246,10 +246,37 @@ class BooksRepo(FirestoreRepo):
         )
 
 
+class AIQuotaExceeded(Exception):
+    """A user has too many AI jobs running; the API answers 429 with this message."""
+
+
 class JobsRepo(FirestoreRepo):
     collection = "jobs"
 
-    async def create_job(self, job_type: str, user_id: str, metadata: Dict[str, Any] = {}) -> Dict[str, Any]:
+    async def active_jobs(self, user_id: str) -> List[Dict[str, Any]]:
+        """In-flight (pending / processing, not stale) jobs of the user.
+        Equality / in filters only → no composite index needed."""
+        jobs = await self.list(filters=[("userId", "==", user_id),
+                                        ("status", "in", ["pending", "processing"])], limit=50)
+        cutoff = now_utc() - self.ACTIVE_JOB_STALE_AFTER
+        return [j for j in jobs if (j.get("updatedAt") or j.get("createdAt") or cutoff) > cutoff]
+
+    async def ensure_capacity(self, user_id: str) -> None:
+        """Raise AIQuotaExceeded when the user already has too many AI jobs running.
+        Best-effort: on a query error the job is allowed."""
+        try:
+            running = len(await self.active_jobs(user_id))
+        except Exception:  # noqa: BLE001
+            logging.getLogger(__name__).exception("active jobs query failed; allowing")
+            return
+        if running >= settings.ai_max_active_jobs:
+            raise AIQuotaExceeded(
+                f"Ya tienes {running} tareas de IA en curso (máximo {settings.ai_max_active_jobs}). "
+                "Espera a que alguna termine e intenta de nuevo.")
+
+    async def create_job(self, job_type: str, user_id: str, metadata: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+        """Every job runs AI work: check the user's concurrency limit first."""
+        await self.ensure_capacity(user_id)
         return await self.create({
             "type": job_type,
             "status": "pending",
@@ -257,7 +284,7 @@ class JobsRepo(FirestoreRepo):
             "result": None,
             "error": None,
             "userId": user_id,
-            "metadata": metadata,
+            "metadata": metadata or {},
         })
 
     async def update_progress(self, job_id: str, progress: int, status: str = "processing") -> None:

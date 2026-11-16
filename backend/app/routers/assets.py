@@ -34,7 +34,7 @@ from app.schemas.asset import (
     GenerateSocialPostsRequest, GenerateInfographicRequest, GenerateAssetRequest,
 )
 from app.schemas.job import JobAccepted
-from app.services.firestore_service import assets_repo, jobs_repo, books_repo, now_utc
+from app.services.firestore_service import AIQuotaExceeded, assets_repo, jobs_repo, books_repo, now_utc
 from app.services import content_agents, review
 from app.services.storage_service import storage_service
 from app.workers.tasks.asset_tasks import (
@@ -203,6 +203,16 @@ async def download_asset(
     raise HTTPException(status_code=404, detail="El asset no tiene contenido para descargar.")
 
 
+async def _job_for_asset(job_type: str, user: CurrentUser, asset: dict, extra: Optional[dict] = None) -> dict:
+    """Create the job of a just-created asset; if an AI limit blocks it (429),
+    remove the asset so no placeholder stays "pending" forever."""
+    try:
+        return await jobs_repo.create_job(job_type, user.sub, {"assetId": asset["id"], **(extra or {})})
+    except AIQuotaExceeded:
+        await assets_repo.delete(asset["id"])
+        raise
+
+
 # ── RF-MKT-01: generate from a brief or a book ────────────────────────────────
 async def _source_for(body_book_id: Optional[str], brief, user: CurrentUser) -> tuple[str, dict]:
     if brief:
@@ -221,8 +231,7 @@ async def _enqueue_content_asset(asset_type: str, source_text: str, meta: dict, 
         "status": "pending", "title": fallback_title,
         "source": meta.get("source"), "brief": meta.get("brief"), "language": options["language"],
     })
-    job = await jobs_repo.create_job("content_asset_generation", user.sub,
-                                     {"assetId": asset["id"], "assetType": asset_type})
+    job = await _job_for_asset("content_asset_generation", user, asset, {"assetType": asset_type})
     task_generate_content_asset.delay(job["id"], asset["id"], asset_type, source_text, options)
     return JobAccepted(job_id=job["id"])
 
@@ -284,7 +293,7 @@ async def generate_social_posts(
         "type": "social_post", "bookId": book_id, "userId": user.sub,
         "status": "pending", "title": f"Social Posts — {book['title']}",
     })
-    job = await jobs_repo.create_job("social_posts_generation", user.sub, {"assetId": asset["id"]})
+    job = await _job_for_asset("social_posts_generation", user, asset)
     task_generate_social_posts.delay(job["id"], asset["id"], book, chapter, body.model_dump())
     return JobAccepted(job_id=job["id"])
 
@@ -301,6 +310,6 @@ async def generate_infographic(
         "type": "infographic", "bookId": book_id, "userId": user.sub,
         "status": "pending", "title": f"Infografía — {book['title']}",
     })
-    job = await jobs_repo.create_job("infographic_generation", user.sub, {"assetId": asset["id"]})
+    job = await _job_for_asset("infographic_generation", user, asset)
     task_generate_infographic.delay(job["id"], asset["id"], book, body.model_dump())
     return JobAccepted(job_id=job["id"])

@@ -1,10 +1,12 @@
 """
 NoonDalton AI Marketing Suite — FastAPI application entry point.
 """
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 
 from app.config import settings
+from app.services.firestore_service import AIQuotaExceeded
 from app.routers import (
     health, books, jobs, proposals, customers,
     settings as settings_router, chat, reports,
@@ -29,6 +31,12 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+# ── Too many AI jobs running for the user → 429 (raised by JobsRepo.create_job)
+@app.exception_handler(AIQuotaExceeded)
+async def _ai_quota_exceeded(_request: Request, exc: AIQuotaExceeded) -> JSONResponse:
+    return JSONResponse(status_code=429, content={"detail": str(exc)})
+
 
 # ── Routers ───────────────────────────────────────────────────────────────────
 API_PREFIX = "/api/v1"
