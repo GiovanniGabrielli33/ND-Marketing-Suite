@@ -194,9 +194,22 @@ def dossier_text(dossier: Dict[str, Any]) -> str:
 
 
 # ── 2. Writing ────────────────────────────────────────────────────────────────
+# The article agent writes 900–1300 words; RF-06 asks for a keyword density of
+# 0.5–2.5 % (sentences that mention the key phrase per 100 words), i.e. roughly
+# 6 to 30 mentions. Aim at the low-middle of that range so it reads naturally.
+KEYWORD_MENTIONS = (8, 12)
+
+
+def keyword_rule(keyword: str) -> str:
+    if not keyword:
+        return ""
+    lo, hi = KEYWORD_MENTIONS
+    return (f'SEO: the focus keyword is "{keyword}". Use it in the title (<h1>), in the first paragraph and in '
+            f"at least one <h2>, and mention it in {lo} to {hi} different sentences spread across the sections "
+            "(its words may be inflected or reordered so it reads naturally; never stuff it).")
+
 async def write(brief: Dict[str, Any], dossier: Dict[str, Any], language: str, tone: str) -> Dict[str, Any]:
-    source = content_agents.brief_context(brief) + "\n\n" + dossier_text(dossier) + (
-        "\n\nUse the focus keyword in the title, the first paragraph and at least one <h2>.")
+    source = content_agents.brief_context(brief) + "\n\n" + dossier_text(dossier) + "\n\n" + keyword_rule(dossier["focusKeyword"])
     doc = await content_agents.write_document("article", source, language, tone)
     allowed = source
     html = await channel_adapter.without_invented_figures(doc["html"], allowed, True, "orchestration")
@@ -225,7 +238,8 @@ Focus keyword: "{keyword}" (write it naturally; its words may appear in any orde
 Fix exactly these issues:
 {fixes}
 
-Keep the same language ({language}), structure style and call to action. Output the COMPLETE article as clean
+Edit existing sentences rather than deleting them: keep every section and paragraph, so the result is at least as
+long as the original. Keep the same language ({language}), structure style and call to action. Output the COMPLETE article as clean
 HTML (<h1>, <h2>, <h3>, <p>, <ul>, <ol>, <li>, <strong>, <em>, <blockquote>) and nothing else.
 
 ARTICLE:
