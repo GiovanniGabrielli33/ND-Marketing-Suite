@@ -33,10 +33,11 @@ def keypair():
     return pem, jwks
 
 
-def _token(pem, iss):
+def _token(pem, iss, **claims):
     now = int(time.time())
-    return jwt.encode({"sub": "u-max", "iss": iss, "iat": now, "exp": now + 300},
-                      pem, algorithm="RS256", headers={"kid": "k1"})
+    payload = {"sub": "u-max", "iss": iss, "iat": now, "exp": now + 300,
+               "typ": "Bearer", "azp": "nd-frontend", **claims}
+    return jwt.encode(payload, pem, algorithm="RS256", headers={"kid": "k1"})
 
 
 def test_issuers_list(app):
@@ -74,6 +75,33 @@ async def test_verify_token_accepts_local_and_public_issuer(app, keypair, iss, o
         if ok:
             user = await auth.verify_token(creds)
             assert user.sub == "u-max"
+        else:
+            with pytest.raises(HTTPException) as exc:
+                await auth.verify_token(creds)
+            assert exc.value.status_code == 401
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("claims,ok", [
+    ({}, True),
+    ({"azp": "admin-cli"}, False),           # token of another client of the realm
+    ({"azp": None}, False),
+    ({"typ": "ID"}, False),                  # ID token of our own client
+    ({"typ": "Refresh"}, False),
+], ids=["access-token", "other-client", "no-azp", "id-token", "refresh-token"])
+async def test_only_access_tokens_of_the_frontend_client(app, keypair, claims, ok):
+    from app.config import settings
+    from app.dependencies import auth
+    pem, jwks = keypair
+    token = _token(pem, "http://localhost:8080/realms/nd-marketing", **claims)
+    creds = HTTPAuthorizationCredentials(scheme="Bearer", credentials=token)
+    with (
+        patch.object(settings, "keycloak_url", "http://localhost:8080"),
+        patch.object(settings, "keycloak_realm", "nd-marketing"),
+        patch.object(auth, "_get_jwks", AsyncMock(return_value=jwks)),
+    ):
+        if ok:
+            assert (await auth.verify_token(creds)).sub == "u-max"
         else:
             with pytest.raises(HTTPException) as exc:
                 await auth.verify_token(creds)

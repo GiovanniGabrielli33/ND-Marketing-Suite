@@ -167,6 +167,14 @@ const REFINE_ACTIONS = [
 
 const countWords = (html) => (html || "").replace(/<[^>]+>/g, " ").split(/\s+/).filter(Boolean).length;
 
+// AI proposal preview. The HTML goes through the editor schema (read-only
+// TipTap) instead of dangerouslySetInnerHTML: unknown tags, attributes and
+// event handlers are dropped, so model output can never run script here.
+function RefinedPreview({ html }) {
+  const preview = useEditor({ extensions: [StarterKit], content: html, editable: false }, [html]);
+  return <EditorContent editor={preview} />;
+}
+
 function AIDrawer({ open, onClose, onApply, isRefining, refinedContent, currentWords }) {
   const [selectedAction, setSelectedAction] = useState(null);
   const [customPrompt, setCustomPrompt] = useState("");
@@ -258,7 +266,7 @@ function AIDrawer({ open, onClose, onApply, isRefining, refinedContent, currentW
               </p>
             )}
             <div className="tiptap-editor !min-h-0 bg-teal-50/60 rounded-lg p-3 text-sm max-h-[45vh] overflow-y-auto border border-teal-100">
-              <div dangerouslySetInnerHTML={{ __html: refinedContent }} />
+              <RefinedPreview html={refinedContent} />
             </div>
           </div>
         )}
