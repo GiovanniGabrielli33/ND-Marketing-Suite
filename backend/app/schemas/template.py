@@ -6,6 +6,7 @@ from typing import Optional, List, Dict, Any
 from pydantic import BaseModel, Field
 
 from app.schemas.common import FirestoreDocOut
+from app.schemas.limits import DESCRIPTION, TEMPLATE, TagList
 
 
 class TemplateType(str, Enum):
@@ -19,17 +20,17 @@ class TemplateType(str, Enum):
 class TemplateCreate(BaseModel):
     name:        str = Field(..., min_length=2, max_length=200)
     type:        TemplateType
-    description: Optional[str] = None
-    content:     str           # The template body (may contain {placeholders})
-    variables:   List[str] = []   # e.g. ["client_name", "product"]
+    description: Optional[str] = Field(None, max_length=DESCRIPTION)
+    content:     str = Field(..., max_length=TEMPLATE)   # may contain {placeholders}
+    variables:   TagList = []   # e.g. ["client_name", "product"]
     isPublic:    bool = False
 
 
 class TemplateUpdate(BaseModel):
     name:        Optional[str] = Field(None, min_length=2, max_length=200)
-    description: Optional[str] = None
-    content:     Optional[str] = None
-    variables:   Optional[List[str]] = None
+    description: Optional[str] = Field(None, max_length=DESCRIPTION)
+    content:     Optional[str] = Field(None, max_length=TEMPLATE)
+    variables:   Optional[TagList] = None
     isPublic:    Optional[bool] = None
 
 

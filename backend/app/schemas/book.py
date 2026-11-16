@@ -7,6 +7,8 @@ from typing import List, Optional
 
 from pydantic import BaseModel, Field, ConfigDict
 
+from app.schemas.limits import DESCRIPTION, SHORT, TagList
+
 # Upper bound for an AI-generated outline (wizard selector + generate endpoint).
 MAX_CHAPTERS = 15
 
@@ -43,7 +45,7 @@ class WritingStyle(str, Enum):
 # ── Chapter ───────────────────────────────────────────────────────────────────
 class ChapterBase(BaseModel):
     title: str       = Field(..., max_length=255)
-    description: Optional[str] = None
+    description: Optional[str] = Field(None, max_length=DESCRIPTION)
 
 
 class ChapterCreate(ChapterBase):
@@ -52,7 +54,7 @@ class ChapterCreate(ChapterBase):
 
 class ChapterUpdate(BaseModel):
     title:       Optional[str] = Field(None, max_length=255)
-    description: Optional[str] = None
+    description: Optional[str] = Field(None, max_length=DESCRIPTION)
 
 
 class ChapterOut(ChapterBase):
@@ -90,11 +92,11 @@ class ChapterContentSave(BaseModel):
 # forwarded to it when generating content for this book.
 class BookCreate(BaseModel):
     title:           str            = Field(..., max_length=255)
-    description:     str            = Field(..., min_length=10)
-    keywords:        List[str]      = Field(default_factory=list)
-    writing_style:   Optional[str]  = Field(None, alias="writingStyle")
-    document_type:   Optional[str]  = Field(None, alias="contentType")
-    target_audience: Optional[str]  = Field(None, alias="targetAudience")
+    description:     str            = Field(..., min_length=10, max_length=DESCRIPTION)
+    keywords:        TagList        = Field(default_factory=list)
+    writing_style:   Optional[str]  = Field(None, alias="writingStyle", max_length=SHORT)
+    document_type:   Optional[str]  = Field(None, alias="contentType", max_length=SHORT)
+    target_audience: Optional[str]  = Field(None, alias="targetAudience", max_length=DESCRIPTION)
     # How many chapters the user asked for in the wizard (the AI outline uses it).
     chapter_count:   int            = Field(5, ge=1, le=MAX_CHAPTERS, alias="chapterCount")
 
@@ -103,11 +105,11 @@ class BookCreate(BaseModel):
 
 class BookUpdate(BaseModel):
     title:           Optional[str]       = Field(None, max_length=255)
-    description:     Optional[str]       = None
-    keywords:        Optional[List[str]] = None
-    writing_style:   Optional[str]       = Field(None, alias="writingStyle")
-    document_type:   Optional[str]       = Field(None, alias="contentType")
-    target_audience: Optional[str]       = Field(None, alias="targetAudience")
+    description:     Optional[str]       = Field(None, max_length=DESCRIPTION)
+    keywords:        Optional[TagList]   = None
+    writing_style:   Optional[str]       = Field(None, alias="writingStyle", max_length=SHORT)
+    document_type:   Optional[str]       = Field(None, alias="contentType", max_length=SHORT)
+    target_audience: Optional[str]       = Field(None, alias="targetAudience", max_length=DESCRIPTION)
     chapter_count:   Optional[int]       = Field(None, ge=1, le=MAX_CHAPTERS, alias="chapterCount")
 
     model_config = ConfigDict(populate_by_name=True)

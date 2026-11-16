@@ -100,8 +100,14 @@ async def verify_token(
             rsa_key,
             algorithms=["RS256"],
             issuer=settings.keycloak_issuers,  # local URL + public demo URL(s)
-            options={"verify_aud": False},  # audience varies by client setup
+            # Keycloak puts "account" (not our client) in `aud`; the client the
+            # token was issued to is `azp`, checked below.
+            options={"verify_aud": False},
         )
+        if payload.get("typ") != "Bearer":
+            raise credentials_exception          # ID or refresh token
+        if payload.get("azp") not in settings.keycloak_allowed_client_ids:
+            raise credentials_exception          # issued to another client of the realm
 
         # Extract realm roles
         realm_access = payload.get("realm_access", {})

@@ -20,7 +20,7 @@ class Settings(BaseSettings):
     # ── App ───────────────────────────────────────────────────────────────────
     app_name: str = "NoonDalton AI Marketing Suite"
     app_env: str = "development"
-    app_debug: bool = True
+    app_debug: bool = False   # True only in local dev (docker-compose sets it): exposes /docs
     cors_origins: List[str] = ["http://localhost:5173", "http://localhost:3000"]
 
     # ── Keycloak ──────────────────────────────────────────────────────────────
@@ -36,6 +36,10 @@ class Settings(BaseSettings):
     # ngrok domain of the public demo. Tokens issued there carry that issuer, so
     # it is accepted in addition to keycloak_url (local login keeps working).
     keycloak_public_urls: str = ""
+    # Clients whose access tokens the API accepts (comma-separated `azp`).
+    # Tokens minted for other clients of the realm (admin-cli, account…) are
+    # rejected, as are ID / refresh tokens.
+    keycloak_allowed_clients: str = "nd-frontend"
 
     @property
     def keycloak_jwks_url(self) -> str:
@@ -48,6 +52,10 @@ class Settings(BaseSettings):
     @property
     def keycloak_issuer(self) -> str:
         return f"{self.keycloak_url}/realms/{self.keycloak_realm}"
+
+    @property
+    def keycloak_allowed_client_ids(self) -> List[str]:
+        return [c.strip() for c in self.keycloak_allowed_clients.split(",") if c.strip()]
 
     @property
     def keycloak_issuers(self) -> List[str]:
