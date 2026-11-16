@@ -70,7 +70,7 @@ async def test_research_keeps_only_facts_backed_by_their_source(orch):
     assert d["secondaryKeywords"] == ["priorizar prospectos"]
     assert [s["id"] for s in d["sources"]] == ["S1", "S2"] and "text" not in d["sources"][1]
     summary = orch.research_summary(d, [{"url": "https://x.cl", "error": "la dirección no es pública"}])
-    assert "1 datos con fuente" in summary and "descartaron 2" in summary and "https://x.cl" in summary
+    assert "1 dato con fuente" in summary and "descartaron 2 datos" in summary and "https://x.cl" in summary
 
 
 async def test_research_fails_when_the_dossier_is_too_thin(orch):
@@ -128,12 +128,15 @@ async def test_seo_agent_discards_cut_rewrites_and_added_figures(orch):
     with _llm_by_role([cut, with_figure], META):
         out = await orch.seo_review(short, "Título", "calificar leads", "Español", "fuente sin cifras")
     assert out["html"] == short and not out["rewritten"] and out["rounds"] == 2
+    assert sorted(out["discarded"]) == ["acortaba o cortaba el texto", "agregaba cifras sin fuente"]
+    assert "se mantuvo el texto del redactor" in orch.seo_summary(out)
 
 
 async def test_seo_agent_does_not_rewrite_when_the_score_is_already_good(orch):
     with patch.object(orch, "SEO_TARGET", 0), _llm_by_role(["<p>no</p>"], META) as chat:
         out = await orch.seo_review(ARTICLE, "Calificar leads con IA", "calificar leads", "Español", "")
     assert chat.await_count == 1 and not out["rewritten"] and out["rounds"] == 0
+    assert "no necesitó corrección" in orch.seo_summary(out)
 
 
 async def test_seo_meta_failure_is_reported_not_fatal(orch):
@@ -164,7 +167,7 @@ async def test_design_agent_builds_infographic_without_unsupported_figures(orch)
     assert stats == ["63%", "4x", ""]                    # 45% is not in the sources → removed
     assert [i["afterHeading"] for i in out["imageSuggestions"]] == ["Cómo empezar"]
     assert json.loads(orch.infographic_json(out))["callToAction"] == "Agenda una demo"
-    assert "3 secciones" in orch.design_summary(out)
+    assert orch.design_summary(out).endswith("más 1 imagen sugerida dentro del texto.")
 
 
 async def test_design_agent_fails_without_sections(orch):
@@ -189,7 +192,7 @@ def pipe(app):
         "research": AsyncMock(return_value=dossier),
         "write": AsyncMock(return_value={"title": "Artículo", "html": ARTICLE, "words": 400, "unsupportedFigures": []}),
         "seo": AsyncMock(return_value={"html": ARTICLE + "<p>mejor</p>", "rounds": 1, "rewritten": True,
-                                       "scoreBefore": 55, "scoreAfter": 82, "grade": "good", "pending": [],
+                                       "scoreBefore": 55, "scoreText": 70, "scoreAfter": 82, "discarded": [], "grade": "good", "pending": [],
                                        "seo": {"focusKeyword": "lead scoring", "metaTitle": "T", "metaDescription": "D",
                                                "slug": "s", "lastScore": 82}, "metaError": None}),
         "design": AsyncMock(return_value={"infographic": {"title": "I", "sections": [{"heading": "a"}, {"heading": "b"}]},

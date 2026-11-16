@@ -14,7 +14,9 @@ Server-side requests to user-supplied URLs are an SSRF risk, so:
 from __future__ import annotations
 
 import asyncio
+import html
 import ipaddress
+import re
 import socket
 from typing import Dict, List
 from urllib.parse import urljoin, urlsplit
@@ -52,9 +54,14 @@ async def _public_or_raise(url: str) -> None:
             raise FetchError("la dirección no es pública")
 
 
+_TITLE_RE = re.compile(r"<title[^>]*>([^<]{1,300})</title>", re.I)
+
+
 def _readable(html_or_text: str) -> Dict[str, str]:
     doc = seo.extract(html_or_text)
-    title = next((t for _, t in doc.headings), "")
+    m = _TITLE_RE.search(html_or_text[:20000])            # <title> beats the first heading (often a menu)
+    h1 = next((t for lvl, t in doc.headings if lvl == 1), "")
+    title = " ".join(html.unescape(m.group(1)).split()) if m else (h1 or next((t for _, t in doc.headings), ""))
     text = "\n".join([t for _, t in doc.headings[:1]] + doc.blocks)
     return {"title": title[:200], "text": seo.clip(text, MAX_TEXT) if len(text) > MAX_TEXT else text}
 

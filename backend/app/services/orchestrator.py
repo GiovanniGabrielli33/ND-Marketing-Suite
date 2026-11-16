@@ -89,6 +89,10 @@ async def _json_completion(prompt: str, attempts: int = 2) -> Dict[str, Any]:
     raise AgentError("El modelo no devolvió una respuesta válida.")
 
 
+def _plural(n: int, one: str, many: str) -> str:
+    return f"{n} {one if n == 1 else many}"
+
+
 def _strings(value: Any, limit: int, max_len: int = 300) -> List[str]:
     out = []
     for item in value if isinstance(value, list) else []:
@@ -155,11 +159,14 @@ SOURCES:
 
 def research_summary(dossier: Dict[str, Any], failed_urls: List[Dict[str, str]]) -> str:
     n_src = len(dossier["sources"])
-    text = (f"Dossier con {len(dossier['keyPoints'])} puntos clave, {len(dossier['outline'])} secciones propuestas "
-            f"y {len(dossier['facts'])} datos con fuente, a partir de {n_src} fuente{'s' if n_src != 1 else ''}. "
-            f"Palabra clave: «{dossier['focusKeyword'] or 'sin definir'}».")
-    if dossier["droppedFacts"]:
-        text += f" Se descartaron {dossier['droppedFacts']} datos que no estaban respaldados por su fuente."
+    text = (f"Dossier con {_plural(len(dossier['keyPoints']), 'punto clave', 'puntos clave')}, "
+            f"{_plural(len(dossier['outline']), 'sección propuesta', 'secciones propuestas')} y "
+            f"{_plural(len(dossier['facts']), 'dato', 'datos')} con fuente, a partir de "
+            f"{_plural(n_src, 'fuente', 'fuentes')}. Palabra clave: «{dossier['focusKeyword'] or 'sin definir'}».")
+    n = dossier["droppedFacts"]
+    if n:
+        text += (" Se descartó 1 dato que no estaba respaldado por su fuente." if n == 1
+                 else f" Se descartaron {n} datos que no estaban respaldados por su fuente.")
     if failed_urls:
         text += " No se pudo leer: " + "; ".join(f"{p['url']} ({p['error']})" for p in failed_urls) + "."
     return text
@@ -234,21 +241,25 @@ async def seo_review(html: str, title: str, keyword: str, language: str, allowed
                            language=language, content_type="article")
 
     first = analyze(html)
-    best, best_report, rounds = html, first, 0
+    best, best_report, rounds, discarded = html, first, 0, []
     while best_report["score"] < SEO_TARGET and rounds < MAX_SEO_ROUNDS and _todo(best_report):
         rounds += 1
         candidate = await _seo_rewrite(best, keyword, _todo(best_report), language)
         if (content_agents.looks_truncated(candidate)
                 or len(seo.plain_text(candidate, 10**9)) < 0.9 * len(seo.plain_text(best, 10**9))):
             logger.info("orchestration SEO round %d: rewrite cut or shortened — discarded", rounds)
+            discarded.append("acortaba o cortaba el texto")
             continue
         candidate = await channel_adapter.without_invented_figures(candidate, allowed, True, "orchestration-seo")
         if channel_adapter.invented_figures(candidate, allowed):
             logger.info("orchestration SEO round %d: rewrite added figures — discarded", rounds)
+            discarded.append("agregaba cifras sin fuente")
             continue
         report = analyze(candidate)
         if report["score"] > best_report["score"]:
             best, best_report = candidate, report
+        else:
+            discarded.append("no subía el puntaje")
 
     meta, meta_error = {}, None
     try:
@@ -259,8 +270,9 @@ async def seo_review(html: str, title: str, keyword: str, language: str, allowed
         meta_error = str(exc)
     final = analyze(best, meta)
     return {
-        "html": best, "rounds": rounds, "rewritten": best is not html,
-        "scoreBefore": first["score"], "scoreAfter": final["score"], "grade": final["grade"],
+        "html": best, "rounds": rounds, "rewritten": best is not html, "discarded": discarded,
+        "scoreBefore": first["score"], "scoreText": best_report["score"],
+        "scoreAfter": final["score"], "grade": final["grade"],
         "pending": [c["label"] for c in final["checks"] if c["status"] in ("fail", "warn")],
         "seo": {"focusKeyword": keyword, **meta, "lastScore": final["score"]},
         "metaError": meta_error,
@@ -268,9 +280,15 @@ async def seo_review(html: str, title: str, keyword: str, language: str, allowed
 
 
 def seo_summary(out: Dict[str, Any]) -> str:
-    text = f"Puntaje SEO {out['scoreBefore']} → {out['scoreAfter']}"
-    text += (f" tras {out['rounds']} ronda{'s' if out['rounds'] != 1 else ''} de corrección."
-             if out["rewritten"] else " (el texto no necesitó reescritura o la corrección no mejoró).")
+    text = f"Puntaje SEO {out['scoreBefore']} → {out['scoreAfter']}."
+    if out["rewritten"]:
+        text += f" El texto se corrigió ({out['scoreBefore']} → {out['scoreText']} solo por el texto)."
+    elif out["rounds"] == 0:
+        text += " El texto no necesitó corrección."
+    else:
+        why = "; ".join(sorted(set(out.get("discarded") or [])))
+        text += (f" Se probaron {_plural(out['rounds'], 'reescritura', 'reescrituras')} y se descartaron"
+                 + (f" ({why})" if why else "") + ": se mantuvo el texto del redactor.")
     text += " Título SEO, meta descripción y slug listos." if not out["metaError"] else f" Sin metadatos: {out['metaError']}"
     return text
 
@@ -323,7 +341,7 @@ ARTICLE «{title}»:
 def design_summary(out: Dict[str, Any]) -> str:
     n = len(out["imageSuggestions"])
     return (f"Infografía de {len(out['infographic']['sections'])} secciones e imagen destacada definidas"
-            + (f", más {n} imagen{'es' if n != 1 else ''} sugerida{'s' if n != 1 else ''} dentro del texto." if n else "."))
+            + (f", más {_plural(n, 'imagen sugerida', 'imágenes sugeridas')} dentro del texto." if n else "."))
 
 
 def infographic_json(out: Dict[str, Any]) -> str:

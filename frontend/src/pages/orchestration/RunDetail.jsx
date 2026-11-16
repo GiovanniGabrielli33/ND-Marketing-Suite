@@ -164,7 +164,11 @@ function StageOutput({ stage, run }) {
           <span className="text-gray-300">→</span>
           <span className={clsx('text-2xl font-bold', o.scoreAfter >= 80 ? 'text-emerald-600' : o.scoreAfter >= 50 ? 'text-amber-600' : 'text-red-600')}>{o.scoreAfter}</span>
           <span className="text-xs text-gray-500">
-            {up > 0 ? `+${up} puntos` : 'sin cambio'} · {o.rounds} ronda{o.rounds === 1 ? '' : 's'} de corrección
+            {up > 0 ? `+${up} puntos` : 'sin cambio'} ·{' '}
+            {o.rewritten ? `texto corregido (${o.scoreText ?? '—'} solo por el texto)`
+              : o.rounds ? `${o.rounds} reescritura${o.rounds === 1 ? '' : 's'} descartada${o.rounds === 1 ? '' : 's'}`
+                : 'el texto no necesitó corrección'}
+            {' '}· metadatos incluidos
           </span>
         </div>
         {o.seo?.metaTitle && (

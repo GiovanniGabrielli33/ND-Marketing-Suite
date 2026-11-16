@@ -39,7 +39,7 @@ async def test_reads_the_text_of_a_public_page():
     with _dns({"ejemplo.cl": "93.184.216.34"}):
         page = await web_fetch.fetch_page("https://ejemplo.cl/estudio", _client(
             lambda r: httpx.Response(200, text=PAGE, headers={"content-type": "text/html; charset=utf-8"})))
-    assert page["title"] == "Estudio de ventas" and "Dato útil sobre ventas B2B" in page["text"]
+    assert page["title"] == "x" and "Dato útil sobre ventas B2B" in page["text"]     # <title> wins
     assert "<p>" not in page["text"]
 
 
@@ -72,3 +72,11 @@ async def test_fetch_all_never_raises():
     with patch.object(web_fetch, "fetch_page", side_effect=fake):
         out = await web_fetch.fetch_all(["https://bueno.cl", "https://malo.cl"])
     assert out[0]["title"] == "T" and out[1] == {"url": "https://malo.cl", "error": "la página respondió 500"}
+
+
+def test_title_falls_back_to_h1_not_to_a_menu_heading():
+    from app.services.web_fetch import _readable
+    page = _readable("<nav><h3>Blogs</h3></nav><h1>Qué es lead scoring</h1><p>" + "Texto. " * 60 + "</p>")
+    assert page["title"] == "Qué es lead scoring"
+    assert _readable("<head><title>Lead Scoring &amp; más | Blog</title></head><h3>Blogs</h3><p>x</p>")["title"] == \
+        "Lead Scoring & más | Blog"

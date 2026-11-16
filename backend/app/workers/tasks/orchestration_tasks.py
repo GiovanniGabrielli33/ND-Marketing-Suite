@@ -85,7 +85,8 @@ async def _seo(run: Dict[str, Any]) -> tuple:
     if out["rewritten"]:
         update["content"] = out["html"]
     await assets_repo.update(run["assetId"], update)
-    output = {k: out[k] for k in ("scoreBefore", "scoreAfter", "grade", "rounds", "rewritten", "pending", "metaError")}
+    output = {k: out.get(k) for k in ("scoreBefore", "scoreText", "scoreAfter", "grade", "rounds", "rewritten",
+                                      "discarded", "pending", "metaError")}
     output["seo"] = {k: v for k, v in out["seo"].items() if k != "lastScore"}
     return output, orch.seo_summary(out), {}
 
