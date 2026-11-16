@@ -14,7 +14,6 @@ still decide) and the infographic as a second asset.
 """
 from __future__ import annotations
 
-import asyncio
 import logging
 from typing import Any, Dict, Optional
 
@@ -24,14 +23,15 @@ from app.services import orchestrator as orch
 from app.services import web_fetch
 from app.services.firestore_service import agent_runs_repo, assets_repo, jobs_repo, now_utc
 from app.workers.celery_app import celery_app
+from app.workers.runner import run_sync
 
 logger = logging.getLogger(__name__)
 
 PROGRESS = {"research": 25, "writing": 50, "seo": 75, "design": 95}
 
 
-def _run(coro):
-    return asyncio.get_event_loop().run_until_complete(coro)
+# One shared event loop per worker process (see app/workers/runner.py).
+_run = run_sync
 
 
 def _stage(run: Dict[str, Any], key: str) -> Dict[str, Any]:

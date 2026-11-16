@@ -40,7 +40,7 @@ def _fake_current_user():
 
 
 # ── App fixture ───────────────────────────────────────────────────────────────
-@pytest_asyncio.fixture(scope="session")
+@pytest_asyncio.fixture(scope="session", loop_scope="session")
 async def app():
     """
     Create the FastAPI app with all external dependencies patched out.
