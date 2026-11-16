@@ -12,6 +12,9 @@ venv/
 .pytest_cache/
 .mypy_cache/
 .ruff_cache/
+.coverage
+.coverage.*
+htmlcov/
 
 # Node
 node_modules/
@@ -33,3 +36,6 @@ backend/=*
 
 # Keycloak: raw export before review (scripts/keycloak/exportar_realm.ps1)
 keycloak/*.raw.json
+
+# Outputs of backend/scripts/medir_metricas.py (regenerated on every run)
+backend/metricas_resultados/
