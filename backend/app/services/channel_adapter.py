@@ -303,6 +303,10 @@ async def _without_invented_figures(text: str, allowed: str, is_html: bool, chan
     return fixed if fixed.strip() and len(remaining) < len(figures) else text
 
 
+# Public name for other agents (RF-MKT-03 orchestration).
+without_invented_figures = _without_invented_figures
+
+
 # ── Entry point ───────────────────────────────────────────────────────────────
 async def adapt(
     channel: str,

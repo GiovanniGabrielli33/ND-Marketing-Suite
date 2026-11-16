@@ -6,7 +6,7 @@ import { NavLink } from 'react-router-dom'
 import {
   LayoutDashboard, BookOpen, Briefcase, BarChart2,
   Settings, LogOut, ChevronLeft, ChevronRight, X,
-  Users, MessageSquare, Image, FileText, Megaphone, Send, Library, LineChart, ClipboardCheck,
+  Users, MessageSquare, Image, FileText, Megaphone, Send, Library, LineChart, ClipboardCheck, Workflow,
 } from 'lucide-react'
 import { useQuery } from '@tanstack/react-query'
 import { reviewsApi } from '@/api/axios'
@@ -24,6 +24,7 @@ const NAV_ITEMS = [
   { to: '/analytics',  icon: LineChart,       label: 'Analítica' },
   { to: '/library',    icon: Library,         label: 'Biblioteca' },
   { to: '/assets',     icon: Image,           label: 'Contenido IA' },
+  { to: '/orchestration', icon: Workflow,     label: 'Orquestación' },
   { to: '/templates',  icon: FileText,        label: 'Plantillas' },
   { to: '/reports',    icon: BarChart2,       label: 'Reportes' },
   { to: '/chat',       icon: MessageSquare,   label: 'Asistente IA' },
