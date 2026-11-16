@@ -76,7 +76,7 @@ class AssetBrief(BaseModel):
     @field_validator("keywords")
     @classmethod
     def _clean_keywords(cls, v: List[str]) -> List[str]:
-        out = []
+        out: List[str] = []
         for k in v:
             k = (k or "").strip()
             if len(k) > 60:

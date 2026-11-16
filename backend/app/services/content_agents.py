@@ -334,7 +334,7 @@ async def write_social_posts(
     """One platform-specific post per platform (each platform has its own rules)."""
     posts = []
     for platform in platforms:
-        meta = gemini_service.SOCIAL_LIMITS.get(platform, {"chars": 1000, "note": ""})
+        meta: Dict[str, Any] = gemini_service.SOCIAL_LIMITS.get(platform, {"chars": 1000, "note": ""})
         prompt = f"""You are a B2B social media manager. Write ONE post for {platform.upper()} based on the source.
 
 {source}

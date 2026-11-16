@@ -49,7 +49,7 @@ async def _public_or_raise(url: str) -> None:
     except socket.gaierror as exc:
         raise FetchError("el dominio no existe") from exc
     for info in infos:
-        ip = ipaddress.ip_address(info[4][0].split("%")[0])
+        ip = ipaddress.ip_address(str(info[4][0]).split("%")[0])
         if not ip.is_global:
             raise FetchError("la dirección no es pública")
 

@@ -22,7 +22,7 @@ import logging
 from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, List, Optional
 
-from google.cloud import firestore
+from google.cloud import firestore  # type: ignore[attr-defined]
 from google.cloud.firestore_v1.async_client import AsyncClient
 from google.cloud.firestore_v1 import AsyncDocumentReference
 
@@ -85,8 +85,10 @@ class FirestoreRepo:
         return payload
 
     # ── Read one ──────────────────────────────────────────────────────────────
-    async def get(self, doc_id: str) -> Optional[Dict[str, Any]]:
-        """Return a document by ID, or None if not found."""
+    async def get(self, doc_id: Optional[str]) -> Optional[Dict[str, Any]]:
+        """Return a document by ID, or None if not found (or no ID was given)."""
+        if not doc_id:
+            return None
         snap = await self._doc(doc_id).get()
         return snap.to_dict() if snap.exists else None
 
@@ -181,8 +183,10 @@ class BooksRepo(FirestoreRepo):
             docs = [d for d in docs if s in d.get("title", "").lower()]
         return docs
 
-    async def get_chapters(self, book_id: str) -> List[Dict[str, Any]]:
-        """Return chapters sub-collection ordered by orderIndex."""
+    async def get_chapters(self, book_id: Optional[str]) -> List[Dict[str, Any]]:
+        """Return chapters sub-collection ordered by orderIndex ([] without a book ID)."""
+        if not book_id:
+            return []
         col = self.db.collection("books").document(book_id).collection("chapters")
         query = col.order_by("orderIndex", direction=firestore.Query.ASCENDING)
         docs = await query.get()

@@ -49,6 +49,14 @@ def as_utc(value: Any) -> Optional[datetime]:
     return value.astimezone(timezone.utc) if value.tzinfo else value.replace(tzinfo=timezone.utc)
 
 
+def utc(value: Any) -> datetime:
+    """as_utc() for values that must be there (a stored measurement date)."""
+    when = as_utc(value)
+    if when is None:
+        raise ValueError("missing timestamp")
+    return when
+
+
 def local_date(value: Any, tz: tzinfo) -> Optional[date]:
     when = as_utc(value)
     return when.astimezone(tz).date() if when else None
@@ -94,14 +102,15 @@ def merge_snapshot(
     note: Optional[str] = None,
 ) -> Tuple[List[Dict[str, Any]], bool]:
     """Add a measurement. Returns (snapshots, merged_into_existing_day)."""
-    measured_at = as_utc(measured_at)
+    measured_at = utc(measured_at)
     snaps = [dict(s) for s in snapshots or []]
     for snap in snaps:
-        if as_utc(snap.get("measuredAt")).date() == measured_at.date():
+        if utc(snap.get("measuredAt")).date() == measured_at.date():
             for f in METRIC_FIELDS:
-                if values.get(f) is not None:
-                    snap[f] = int(values[f])
-            snap["measuredAt"] = max(as_utc(snap["measuredAt"]), measured_at)
+                value = values.get(f)
+                if value is not None:
+                    snap[f] = int(value)
+            snap["measuredAt"] = max(utc(snap["measuredAt"]), measured_at)
             snap["source"] = source
             if note:
                 snap["note"] = note
@@ -112,7 +121,7 @@ def merge_snapshot(
         "measuredAt": measured_at,
         "source":     source,
         "note":       note,
-        **{f: (int(values[f]) if values.get(f) is not None else None) for f in METRIC_FIELDS},
+        **{f: (int(v) if (v := values.get(f)) is not None else None) for f in METRIC_FIELDS},
     })
     return sorted_snapshots(snaps)[-MAX_SNAPSHOTS:], False
 
@@ -199,7 +208,7 @@ def summarize(
 
     kpis, previous = _zero(), _zero()
     by_channel: Dict[str, Dict[str, Any]] = {}
-    trend = {b: {"acc": _zero(), "n": 0} for b in _buckets(start, end, granularity)}
+    trend: Dict[date, Dict[str, Any]] = {b: {"acc": _zero(), "n": 0} for b in _buckets(start, end, granularity)}
     ranked: List[Dict[str, Any]] = []
     published = with_metrics = 0
 
@@ -211,10 +220,13 @@ def summarize(
         published += 1
         latest = latest_values(p.get("metrics") or [])
         _add(kpis, latest)
-        ch = by_channel.setdefault(p.get("channel"), {"acc": _zero(), "n": 0})
+        ch = by_channel.setdefault(str(p.get("channel") or ""), {"acc": _zero(), "n": 0})
         ch["n"] += 1
         _add(ch["acc"], latest)
-        point = trend[_bucket(local_date(p["publishedAt"], tz), granularity)]
+        day = local_date(p["publishedAt"], tz)
+        if day is None:                                  # in_scope() already requires publishedAt
+            continue
+        point = trend[_bucket(day, granularity)]
         point["n"] += 1
         _add(point["acc"], latest)
         if latest:
@@ -366,8 +378,8 @@ def parse_csv(data: bytes) -> Tuple[str, List[ParsedRow]]:
 
     # Some exports put a title or a description above the header.
     header_idx, columns = None, {}
-    for i, row in enumerate(lines[:10]):
-        cols = _column_map(row)
+    for i, header_row in enumerate(lines[:10]):
+        cols = _column_map(header_row)
         metrics = [f for f in METRIC_FIELDS if f in cols]
         if metrics and (len(metrics) >= 2 or cols.keys() & {"publicationId", "url", "measuredAt"}):
             header_idx, columns = i, cols

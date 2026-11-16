@@ -54,7 +54,7 @@ def _assert_owner(asset: dict, user: CurrentUser) -> None:
         raise HTTPException(status_code=403, detail="Access denied.")
 
 
-async def _get_book_for_user(book_id: str, user: CurrentUser) -> dict:
+async def _get_book_for_user(book_id: Optional[str], user: CurrentUser) -> dict:
     book = await books_repo.get(book_id)
     if not book:
         raise HTTPException(status_code=404, detail="Book not found.")
@@ -147,7 +147,7 @@ async def update_asset_content(
     if body.posts is not None:
         if asset.get("type") != "social_post":
             raise HTTPException(status_code=422, detail="Solo los posts sociales se editan por plataforma.")
-        changes["content"] = _edited_posts(asset.get("content"), body.posts)
+        changes["content"] = _edited_posts(asset.get("content") or "", body.posts)
 
     # Editing changes the content hash, so an earlier approval no longer applies (review.py).
     updated = await assets_repo.update(asset_id, {**changes, "editedAt": now_utc()})

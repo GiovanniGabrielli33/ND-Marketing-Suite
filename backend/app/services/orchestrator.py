@@ -89,13 +89,21 @@ async def _json_completion(prompt: str, attempts: int = 2) -> Dict[str, Any]:
     raise AgentError("El modelo no devolvió una respuesta válida.")
 
 
+def _list(value: Any) -> List[Any]:
+    return value if isinstance(value, list) else []
+
+
+def _dict(value: Any) -> Dict[str, Any]:
+    return value if isinstance(value, dict) else {}
+
+
 def _plural(n: int, one: str, many: str) -> str:
     return f"{n} {one if n == 1 else many}"
 
 
 def _strings(value: Any, limit: int, max_len: int = 300) -> List[str]:
     out = []
-    for item in value if isinstance(value, list) else []:
+    for item in _list(value):
         text = " ".join(str(item or "").split())[:max_len]
         if text and text not in out:
             out.append(text)
@@ -126,8 +134,9 @@ SOURCES:
 {sources_text(sources)}"""
     data = await _json_completion(prompt)
     texts = {s["id"]: s["text"] for s in sources}
-    facts, dropped = [], 0
-    for item in data.get("facts") if isinstance(data.get("facts"), list) else []:
+    facts: List[Dict[str, str]] = []
+    dropped = 0
+    for item in _list(data.get("facts")):
         if not isinstance(item, dict):
             continue
         fact = " ".join(str(item.get("fact") or "").split())[:400]
@@ -140,7 +149,7 @@ SOURCES:
             continue
         facts.append({"fact": fact, "source": src})
     focus = " ".join((brief.get("focusKeyword") or data.get("focusKeyword") or "").split())[:100]
-    dossier = {
+    dossier: Dict[str, Any] = {
         "focusKeyword":      focus,
         "secondaryKeywords": _strings(data.get("secondaryKeywords"), 6, 80),
         "audience":          " ".join(str(data.get("audience") or brief.get("audience") or "").split())[:300],
@@ -323,9 +332,9 @@ Write every text in {language}. Use only ideas and figures that are in the artic
 ARTICLE «{title}»:
 {seo.plain_text(html, 9000)}"""
     data = await _json_completion(prompt)
-    info = data.get("infographic") if isinstance(data.get("infographic"), dict) else {}
+    info = _dict(data.get("infographic"))
     sections = []
-    for s in info.get("sections") if isinstance(info.get("sections"), list) else []:
+    for s in _list(info.get("sections")):
         if not isinstance(s, dict) or not str(s.get("heading") or "").strip():
             continue
         stat = " ".join(str(s.get("stat") or "").split())[:40]
@@ -335,9 +344,9 @@ ARTICLE «{title}»:
                          "description": " ".join(str(s.get("description") or "").split())[:300]})
     if len(sections) < 2:
         raise AgentError("El diseñador no logró armar la infografía.")
-    featured = data.get("featuredImage") if isinstance(data.get("featuredImage"), dict) else {}
+    featured = _dict(data.get("featuredImage"))
     images = []
-    for s in data.get("imageSuggestions") if isinstance(data.get("imageSuggestions"), list) else []:
+    for s in _list(data.get("imageSuggestions")):
         if isinstance(s, dict) and s.get("afterHeading") in headings:
             images.append({"afterHeading": s["afterHeading"],
                            "description": " ".join(str(s.get("description") or "").split())[:300],

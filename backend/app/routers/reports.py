@@ -124,11 +124,11 @@ async def export_report(
         for col_idx, key in enumerate(headers, 1):
             ws.cell(row=row_idx, column=col_idx, value=row[key])
 
-    buf = io.BytesIO()
-    wb.save(buf)
-    buf.seek(0)
+    xlsx = io.BytesIO()
+    wb.save(xlsx)
+    xlsx.seek(0)
     return StreamingResponse(
-        buf,
+        xlsx,
         media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         headers={"Content-Disposition": "attachment; filename=report.xlsx"},
     )

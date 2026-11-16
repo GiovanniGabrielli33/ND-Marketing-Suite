@@ -83,7 +83,7 @@ def get_signed_url(storage_path: str, expires_in_seconds: int = 3600) -> str:
     response = sb.storage.from_(BUCKET).create_signed_url(
         storage_path, expires_in_seconds
     )
-    return response["signedURL"]
+    return str(response["signedURL"])
 
 
 # ── Delete ────────────────────────────────────────────────────────────────────

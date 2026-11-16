@@ -62,7 +62,7 @@ def _event(action: str, note: Optional[str] = None) -> Dict[str, Any]:
     return {"at": _now(), "action": action, "note": note}
 
 
-def _append(history: List[Dict[str, Any]], *events: Dict[str, Any]) -> List[Dict[str, Any]]:
+def _append(history: Optional[List[Dict[str, Any]]], *events: Dict[str, Any]) -> List[Dict[str, Any]]:
     return (list(history or []) + list(events))[-MAX_HISTORY:]
 
 
@@ -79,7 +79,7 @@ def _with_derived(doc: Dict[str, Any]) -> Dict[str, Any]:
 def _future_or_422(when: datetime) -> datetime:
     if when <= _now():
         raise HTTPException(status_code=422, detail="scheduledAt must be in the future.")
-    return _utc(when)
+    return _utc(when) or when
 
 
 def _owned(doc: Optional[Dict[str, Any]], user: CurrentUser, what: str) -> Dict[str, Any]:
