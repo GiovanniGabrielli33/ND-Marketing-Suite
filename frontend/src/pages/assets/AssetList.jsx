@@ -28,6 +28,7 @@ import TagInput from "@/components/ui/TagInput";
 import ReviewBar, { ReviewBadge } from "@/components/review/ReviewBar";
 import SeoPanel from "@/components/seo/SeoPanel";
 import { DocumentEditor, PostsEditor } from "./AssetEditors";
+import { PREVIEW_CSP_META } from "@/lib/previewCsp";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 // `brief`: can be generated from a free brief (not only from a book).
@@ -344,7 +345,7 @@ function PreviewModal({ asset, onClose, onDownload, onUpdated }) {
     body = <PostsEditor asset={asset} posts={posts} onSaved={saved} onCancel={() => setEditing(false)} />;
   } else if (isDoc) {
     // Sandboxed iframe: the HTML comes from the model, so no scripts may run.
-    const doc = `<!doctype html><html><head><meta charset="utf-8"><style>
+    const doc = `<!doctype html><html><head><meta charset="utf-8">${PREVIEW_CSP_META}<style>
       body{font-family:system-ui,sans-serif;color:#111827;line-height:1.6;padding:8px 18px;font-size:14px}
       h1{color:#312e81;font-size:22px} h2{color:#3730a3;font-size:17px} .cta{background:#eef2ff;padding:8px 12px;border-left:4px solid #4f46e5}
     </style></head><body>${asset.content || ""}</body></html>`;

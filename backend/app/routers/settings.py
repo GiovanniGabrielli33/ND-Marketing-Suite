@@ -48,10 +48,26 @@ DEFAULT_PREVIEW_PROMPT = (
 )
 
 
+MASK = "•"
+
+
+def mask_secrets(doc: Dict[str, Any]) -> Dict[str, Any]:
+    """The CRM API key never leaves the server: the UI gets "••••••••abcd"."""
+    crm = doc.get("crm")
+    if isinstance(crm, dict) and crm.get("apiKey"):
+        key = str(crm["apiKey"])
+        doc = {**doc, "crm": {**crm, "apiKey": MASK * 8 + key[-4:] if len(key) > 8 else MASK * 8}}
+    return doc
+
+
+def _is_masked(key: str) -> bool:
+    return key.startswith(MASK)
+
+
 @router.get("")
 async def get_settings(user: CurrentUser = Depends(get_current_user)):
-    """Return the current org settings (keyed by user.sub)."""
-    return await settings_repo.get_by_user(user.sub)
+    """Return the current org settings (keyed by user.sub), secrets masked."""
+    return mask_secrets(await settings_repo.get_by_user(user.sub))
 
 
 @router.put("")
@@ -64,16 +80,16 @@ async def update_settings(
     payload = body.model_dump(exclude_none=True)
     payload["userId"] = user.sub
 
-    # Mask any API keys before storing (basic protection)
-    if "crm" in payload and payload["crm"].get("apiKey"):
-        key = payload["crm"]["apiKey"]
-        if not all(c == "•" for c in key):       # only update if not masked
-            payload["crm"]["apiKey"] = key        # store as-is (encrypt at rest via Firestore rules)
+    # The form sends back the masked key it received: keep the stored one.
+    crm = payload.get("crm")
+    if isinstance(crm, dict) and isinstance(crm.get("apiKey"), str) and _is_masked(crm["apiKey"]):
+        crm["apiKey"] = ((existing or {}).get("crm") or {}).get("apiKey", "")
 
     if existing:
-        return await settings_repo.update(user.sub, payload)
+        saved = await settings_repo.update(user.sub, payload)
     else:
-        return await settings_repo.create(payload, doc_id=user.sub)
+        saved = await settings_repo.create(payload, doc_id=user.sub)
+    return mask_secrets(saved)
 
 
 @router.post("/brand/preview")

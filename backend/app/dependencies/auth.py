@@ -10,6 +10,8 @@ Flow:
 """
 from __future__ import annotations
 
+import logging
+
 import time
 from typing import Any, Dict, Optional
 
@@ -108,6 +110,8 @@ async def verify_token(
             raise credentials_exception          # ID or refresh token
         if payload.get("azp") not in settings.keycloak_allowed_client_ids:
             raise credentials_exception          # issued to another client of the realm
+        if not isinstance(payload.get("sub"), str) or not payload["sub"]:
+            raise credentials_exception          # was a 500 (KeyError) before
 
         # Extract realm roles
         realm_access = payload.get("realm_access", {})
@@ -125,9 +129,11 @@ async def verify_token(
     except JWTError as exc:
         raise credentials_exception from exc
     except httpx.HTTPError as exc:
+        # The exception text contains the internal JWKS URL: log it, don't return it.
+        logging.getLogger(__name__).warning("JWKS fetch failed: %s", exc)
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail=f"Could not reach Keycloak to validate token: {exc}",
+            detail="Could not reach the login server to validate the token.",
         ) from exc
 
 
