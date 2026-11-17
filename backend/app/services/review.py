@@ -35,6 +35,7 @@ back to "pending" (changed since the last action), whatever stage it was in.
 from __future__ import annotations
 
 import hashlib
+import json
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from enum import Enum
@@ -120,13 +121,16 @@ class Actor:
 
 
 def content_hash(kind: str, doc: Dict[str, Any]) -> str:
-    h = hashlib.sha256()
-    for name in _HASHED_FIELDS[kind]:
-        h.update(name.encode())
-        h.update(b"\x00")
-        h.update(str(doc.get(name) or "").strip().encode("utf-8"))
-        h.update(b"\x01")
-    return h.hexdigest()
+    """Fingerprint of what the reviewers approved.
+
+    The fields are JSON-encoded (quoted and escaped) instead of joined with
+    separator bytes: with raw separators an author could hide "\x01subject\x00…"
+    inside the content and later move that text into the email subject without
+    changing the hash, publishing a subject nobody approved.
+    """
+    fields = [[name, str(doc.get(name) or "").strip()] for name in _HASHED_FIELDS[kind]]
+    encoded = json.dumps(fields, ensure_ascii=False, separators=(",", ":"))
+    return hashlib.sha256(encoded.encode("utf-8")).hexdigest()
 
 
 def effective(kind: str, doc: Dict[str, Any]) -> Dict[str, Any]:
