@@ -38,6 +38,7 @@ from app.dependencies.auth import CurrentUser, get_current_user
 from app.services import gemini_service
 from app.services.brand_service import brand_context, load_brand
 from app.services.firestore_service import books_repo
+from app.services.pdf_render import render_pdf  # also imported from here by assets / proposals
 from app.services.text_utils import strip_lang_suffix
 
 logger = logging.getLogger(__name__)
@@ -196,15 +197,6 @@ def _safe_filename(title: str) -> str:
     return f"{base}.pdf"
 
 
-def _deny_remote_resources(url: str, *args, **kwargs):
-    """Chapter HTML is user-editable: never let the renderer fetch URLs
-    (internal services, file://, tracking pixels). Inline data: URIs are fine."""
-    if url.startswith("data:"):
-        from weasyprint.urls import default_url_fetcher
-        return default_url_fetcher(url, *args, **kwargs)
-    raise ValueError(f"Recurso externo bloqueado en el PDF: {url[:80]}")
-
-
 _CSS = """
 @page { size: A4; margin: 2.2cm 2cm 2.4cm;
         @bottom-center { content: counter(page); font-size: 9pt; color: #6b7280; } }
@@ -261,11 +253,6 @@ def build_book_html(book: dict, chapters: List[dict]) -> str:
         f'<div class="toc"><h2>{lb["contents"]}</h2><ol>{toc}</ol></div>'
         f"{''.join(body)}</body></html>"
     )
-
-
-def render_pdf(document_html: str) -> bytes:
-    from weasyprint import HTML
-    return HTML(string=document_html, url_fetcher=_deny_remote_resources).write_pdf()
 
 
 # ── Endpoint ──────────────────────────────────────────────────────────────────
