@@ -119,12 +119,13 @@ async def test_list_assets_accepts_pending_firestore_documents(client):
     Regression: a pending asset has no content/mimeType/downloadUrl yet and Firestore
     timestamps are datetime — AssetOut used to reject both, so the list answered 500.
     """
-    from datetime import datetime, timezone
+    from datetime import datetime, timedelta, timezone
 
+    created = datetime.now(timezone.utc) - timedelta(minutes=1)
     pending = {
         "id": "asset-002", "userId": FAKE_USER_SUB, "bookId": "book-001", "type": "one_pager",
         "status": "pending", "title": "One-Pager — Test Book",
-        "createdAt": datetime(2026, 10, 2, tzinfo=timezone.utc),
+        "createdAt": created,
     }
     with (
         patch("app.routers.assets.assets_repo.list",  new_callable=AsyncMock, return_value=[pending]),
@@ -134,4 +135,4 @@ async def test_list_assets_accepts_pending_firestore_documents(client):
     assert resp.status_code == 200, resp.text
     item = resp.json()["items"][0]
     assert item["status"] == "pending" and item["downloadUrl"] is None
-    assert item["createdAt"].startswith("2026-10-02")
+    assert item["createdAt"].startswith(created.date().isoformat())

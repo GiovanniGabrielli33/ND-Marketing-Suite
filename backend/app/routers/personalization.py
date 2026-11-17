@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from fastapi import APIRouter, Depends, HTTPException, status
 
+from app.workers.enqueue import enqueue
 from app.dependencies.auth import CurrentUser, get_current_user
 from app.routers.books import _get_book_for_user
 from app.schemas.job import JobAccepted
@@ -70,5 +71,5 @@ async def personalize_book(
             "chapterIds":  chapter_ids,
         },
     )
-    task_personalize_content.delay(job["id"], book, chapters, segments)
+    await enqueue(task_personalize_content, job, job["id"], book, chapters, segments)
     return JobAccepted(job_id=job["id"])

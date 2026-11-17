@@ -225,3 +225,35 @@ async def test_crm_api_key_is_masked_and_kept(client):
         saved = (await client.put("/api/v1/settings", json={"crm": got["crm"]})).json()
     assert stored["crm"]["apiKey"] == "sk-secret-123456789"
     assert "secret" not in saved["crm"]["apiKey"]
+
+
+# ── Broker down: no orphan "Generando…" ───────────────────────────────────────
+@pytest.mark.asyncio
+async def test_enqueue_failure_fails_the_job_and_marks_the_asset(client):
+    """kombu/redis mismatch: .delay() raised, the asset stayed "pending" forever."""
+    from app.routers import assets as ar
+    asset = {"id": "a1", "userId": FAKE_USER_SUB, "type": "article", "status": "pending"}
+    with (
+        patch.object(ar.assets_repo, "create", AsyncMock(return_value=asset)),
+        patch.object(ar.assets_repo, "update", AsyncMock()) as upd,
+        patch.object(ar.jobs_repo, "create_job", AsyncMock(return_value={"id": "j1"})),
+        patch("app.workers.enqueue.jobs_repo.fail_job", AsyncMock()) as fail,
+        patch.object(ar.task_generate_content_asset, "delay", side_effect=RuntimeError("VersionMismatch")),
+    ):
+        res = await client.post("/api/v1/assets/generate", json={
+            "type": "article", "brief": {"topic": "Lead scoring para pymes", "keywords": []}})
+    assert res.status_code == 503 and "no está disponible" in res.json()["detail"]
+    fail.assert_awaited_once()
+    assert upd.await_args.args == ("a1", {"status": "error", "error": "No se pudo iniciar la generación."})
+
+
+@pytest.mark.parametrize("minutes, status", [(1, "pending"), (25, "error")], ids=["recent", "stuck"])
+def test_stuck_placeholders_are_shown_as_errors(app, minutes, status):
+    from datetime import timedelta
+    from app.routers.assets import expire_stuck
+    from app.services.firestore_service import now_utc
+    asset = {"id": "a1", "status": "generating", "updatedAt": now_utc() - timedelta(minutes=minutes)}
+    out = expire_stuck(asset)
+    assert out["status"] == (status if status == "error" else "generating")
+    if status == "error":
+        assert "no terminó" in out["error"]

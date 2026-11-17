@@ -15,6 +15,7 @@ from typing import List, Optional
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, Field
 
+from app.workers.enqueue import enqueue
 from app.dependencies.auth import CurrentUser, get_current_user
 from app.schemas.job import JobAccepted
 from app.services.firestore_service import books_repo, jobs_repo
@@ -108,6 +109,6 @@ async def translate_book(
         },
     )
 
-    task_translate_book.delay(job["id"], book, chapters, body.model_dump())
+    await enqueue(task_translate_book, job, job["id"], book, chapters, body.model_dump())
 
     return JobAccepted(job_id=job["id"])

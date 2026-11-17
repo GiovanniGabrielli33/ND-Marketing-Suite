@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import io
 import json
+from datetime import datetime, timezone
 import logging
 from typing import Optional
 from urllib.parse import quote
@@ -27,6 +28,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import RedirectResponse, StreamingResponse
 
+from app.workers.enqueue import enqueue
 from app.dependencies.auth import CurrentUser, get_current_user
 from app.schemas.asset import (
     AssetOut, AssetListResponse, AssetContentUpdate,
@@ -82,7 +84,25 @@ async def list_assets(
         order_direction="DESCENDING", limit=limit, offset=offset,
     )
     total = await assets_repo.count(filters=[("userId", "==", user.sub)])
-    return AssetListResponse(items=[review.with_review("asset", a) for a in assets], total=total)
+    return AssetListResponse(items=[review.with_review("asset", expire_stuck(a)) for a in assets], total=total)
+
+
+STUCK_MESSAGE = "La generación no terminó (el servicio de tareas no respondió). Elimínalo y vuelve a intentarlo."
+
+
+def expire_stuck(asset: dict) -> dict:
+    """A placeholder still "pending"/"generating" long after any job could run
+    (worker down, task lost) is shown as an error, so the card stops spinning
+    and can be deleted. Same cut-off as the AI job limit."""
+    if asset.get("status") not in ("pending", "generating"):
+        return asset
+    last = asset.get("updatedAt") or asset.get("createdAt")
+    if isinstance(last, datetime):
+        if last.tzinfo is None:
+            last = last.replace(tzinfo=timezone.utc)
+        if last < now_utc() - jobs_repo.ACTIVE_JOB_STALE_AFTER:
+            return {**asset, "status": "error", "error": asset.get("error") or STUCK_MESSAGE}
+    return asset
 
 
 # ── Get one ───────────────────────────────────────────────────────────────────
@@ -95,7 +115,7 @@ async def get_asset(
     if not asset:
         raise HTTPException(status_code=404, detail="Asset not found.")
     _assert_owner(asset, user)
-    return review.with_review("asset", asset)
+    return review.with_review("asset", expire_stuck(asset))
 
 
 # ── Edit the generated text (RF-MKT-05) ───────────────────────────────────────
@@ -232,7 +252,8 @@ async def _enqueue_content_asset(asset_type: str, source_text: str, meta: dict, 
         "source": meta.get("source"), "brief": meta.get("brief"), "language": options["language"],
     })
     job = await _job_for_asset("content_asset_generation", user, asset, {"assetType": asset_type})
-    task_generate_content_asset.delay(job["id"], asset["id"], asset_type, source_text, options)
+    await enqueue(task_generate_content_asset, job, job["id"], asset["id"], asset_type, source_text, options,
+                  cleanup=lambda: assets_repo.update(asset["id"], {"status": "error", "error": "No se pudo iniciar la generación."}))
     return JobAccepted(job_id=job["id"])
 
 
@@ -294,7 +315,8 @@ async def generate_social_posts(
         "status": "pending", "title": f"Social Posts — {book['title']}",
     })
     job = await _job_for_asset("social_posts_generation", user, asset)
-    task_generate_social_posts.delay(job["id"], asset["id"], book, chapter, body.model_dump())
+    await enqueue(task_generate_social_posts, job, job["id"], asset["id"], book, chapter, body.model_dump(),
+                  cleanup=lambda: assets_repo.update(asset["id"], {"status": "error", "error": "No se pudo iniciar la generación."}))
     return JobAccepted(job_id=job["id"])
 
 
@@ -311,5 +333,6 @@ async def generate_infographic(
         "status": "pending", "title": f"Infografía — {book['title']}",
     })
     job = await _job_for_asset("infographic_generation", user, asset)
-    task_generate_infographic.delay(job["id"], asset["id"], book, body.model_dump())
+    await enqueue(task_generate_infographic, job, job["id"], asset["id"], book, body.model_dump(),
+                  cleanup=lambda: assets_repo.update(asset["id"], {"status": "error", "error": "No se pudo iniciar la generación."}))
     return JobAccepted(job_id=job["id"])

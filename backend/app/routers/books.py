@@ -25,6 +25,7 @@ from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 
+from app.workers.enqueue import enqueue
 from app.dependencies.auth import CurrentUser, get_current_user
 from app.schemas.book import (
     BookCreate, BookListResponse, BookUpdate,
@@ -186,7 +187,7 @@ async def generate_chapters_endpoint(
         metadata={"bookId": book_id, "chapterCount": body.chapter_count, "replace": body.replace},
     )
     # Enqueue Celery task (it clears the old chapters only once the new outline exists)
-    task_generate_chapters.delay(job["id"], book_id, book, body.chapter_count)
+    await enqueue(task_generate_chapters, job, job["id"], book_id, book, body.chapter_count)
     return JobAccepted(job_id=job["id"])
 
 
@@ -313,7 +314,7 @@ async def generate_all_content(
         user_id=user.sub,
         metadata={"bookId": book_id, "contentType": body.content_type, "style": body.style},
     )
-    task_generate_all_content.delay(job["id"], book_id, book, chapters, body.content_type, body.style)
+    await enqueue(task_generate_all_content, job, job["id"], book_id, book, chapters, body.content_type, body.style)
     return JobAccepted(job_id=job["id"])
 
 
@@ -332,9 +333,8 @@ async def generate_single_chapter_content(
         user_id=user.sub,
         metadata={"bookId": book_id, "chapterId": chapter_id},
     )
-    task_generate_single_chapter.delay(
-        job["id"], book_id, book, chapter, body.content_type, body.style
-    )
+    await enqueue(task_generate_single_chapter, job,
+                  job["id"], book_id, book, chapter, body.content_type, body.style)
     # Same shape as every other async endpoint (frontend reads `job_id`).
     return JobAccepted(job_id=job["id"])
 
@@ -364,7 +364,7 @@ async def refine_chapter_content(
         user_id=user.sub,
         metadata={"bookId": book_id, "chapterId": chapter_id, "instruction": body.instruction},
     )
-    task_refine_chapter.delay(job["id"], existing, body.instruction)
+    await enqueue(task_refine_chapter, job, job["id"], existing, body.instruction)
     return JobAccepted(job_id=job["id"])
 
 

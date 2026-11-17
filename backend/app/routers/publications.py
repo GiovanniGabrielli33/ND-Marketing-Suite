@@ -20,6 +20,7 @@ from typing import Any, Dict, List, Optional
 from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import Response
 
+from app.workers.enqueue import enqueue
 from app.dependencies.auth import CurrentUser, get_current_user
 from app.schemas.job import JobAccepted
 from app.schemas.publication import (
@@ -359,7 +360,7 @@ async def adapt_publication(
         "channel":       publication["channel"],
     })
     await publications_repo.update(publication_id, {"adaptJobId": job["id"]})
-    task_adapt_publication.delay(job["id"], publication_id, source, options)
+    await enqueue(task_adapt_publication, job, job["id"], publication_id, source, options)
     return JobAccepted(job_id=job["id"])
 
 
