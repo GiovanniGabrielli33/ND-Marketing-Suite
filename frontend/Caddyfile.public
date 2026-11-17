@@ -41,7 +41,14 @@
 		respond "Not found" 404
 	}
 
+	# The app itself can only be framed by its own origin (keycloak-js silent
+	# SSO iframes): no clickjacking of one-click actions such as "Aprobar".
+	# Not applied to Keycloak's paths, which manage their own framing policy.
 	handle {
+		header {
+			Content-Security-Policy "frame-ancestors 'self'"
+			X-Frame-Options SAMEORIGIN
+		}
 		root * /srv
 		try_files {path} /index.html
 		file_server

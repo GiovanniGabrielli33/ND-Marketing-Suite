@@ -15,6 +15,7 @@ from typing import Any, Dict, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Response
 
+from app.workers.enqueue import enqueue
 from app.dependencies.auth import CurrentUser, get_current_user
 from app.schemas.orchestration import DossierEdit, RunCreate, RunList, RunOut
 from app.services import content_agents
@@ -42,7 +43,8 @@ def _new_stages():
 async def _start(run: Dict[str, Any], user: CurrentUser, start: str) -> Dict[str, Any]:
     job = await jobs_repo.create_job("orchestration", user.sub, {"runId": run["id"], "start": start})
     run = await agent_runs_repo.update(run["id"], {"status": "queued", "jobId": job["id"], "error": None})
-    task_run_orchestration.delay(job["id"], run["id"], start)
+    await enqueue(task_run_orchestration, job, job["id"], run["id"], start,
+                  cleanup=lambda: agent_runs_repo.update(run["id"], {"status": "failed", "error": "No se pudo iniciar."}))
     return run
 
 

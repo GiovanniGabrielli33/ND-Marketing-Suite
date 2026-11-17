@@ -47,3 +47,19 @@ def strip_lang_suffix(title: Optional[str]) -> str:
 def is_placeholder_title(title: Optional[str]) -> bool:
     """True for empty or generic titles such as "Capítulo 3", "Chapter", "Cap. 2", "7"."""
     return bool(_PLACEHOLDER_TITLE_RE.fullmatch((title or "").strip()))
+
+
+_DANGEROUS_RE = re.compile(r"<(script|style|iframe|object|embed)[^>]*>.*?</\1\s*>", re.I | re.S)
+_DANGEROUS_OPEN_RE = re.compile(r"</?(script|iframe|object|embed|frame|frameset|base|meta|link)\b[^>]*>", re.I)
+_ON_ATTR_RE = re.compile(r"\son\w+\s*=\s*(\"[^\"]*\"|'[^']*'|[^\s>]+)", re.I)
+_JS_URL_RE = re.compile(r"(href|src)\s*=\s*([\"'])\s*javascript:[^\"']*\2", re.I)
+
+
+def strip_active_content(html_text: str) -> str:
+    """Remove anything executable from model / user HTML: script-like elements
+    (with their body when closed, the bare tag otherwise), on* handlers and
+    javascript: URLs. Defence in depth: every preview is also sandboxed."""
+    out = _DANGEROUS_RE.sub("", html_text)
+    out = _DANGEROUS_OPEN_RE.sub("", out)
+    out = _ON_ATTR_RE.sub("", out)
+    return _JS_URL_RE.sub(r'\1="#"', out)

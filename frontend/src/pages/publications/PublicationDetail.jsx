@@ -27,6 +27,7 @@ import {
   CHANNELS, EXPORTS, HISTORY_LABEL, LANGUAGES, SOURCE_LABEL, TONES,
   formatDateTime, fromLocalInput, filenameFrom, isDocument, toLocalInput,
 } from './publicationUtils'
+import { PREVIEW_CSP_META } from "@/lib/previewCsp";
 
 function Card({ icon: Icon, title, children }) {
   return (
@@ -44,7 +45,7 @@ const formFrom = (p) => ({
 /** Sandboxed preview: the HTML can come from the AI or be edited by hand, so it
  *  never runs scripts in the app's origin. */
 function HtmlPreview({ html }) {
-  const doc = `<!doctype html><html><head><meta charset="utf-8"><style>
+  const doc = `<!doctype html><html><head><meta charset="utf-8">${PREVIEW_CSP_META}<style>
     body{font-family:system-ui,-apple-system,"Segoe UI",sans-serif;font-size:14px;line-height:1.6;color:#1f2937;margin:16px}
     h1{font-size:22px}h2{font-size:18px}h3{font-size:16px}</style></head><body>${html}</body></html>`
   return <iframe title="Vista previa" sandbox="" srcDoc={doc} className="w-full h-[480px] rounded-lg border border-gray-100 bg-white" />

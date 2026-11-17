@@ -8,6 +8,7 @@ from fastapi.responses import JSONResponse
 from app.config import settings
 from app.middleware.body_limit import BodySizeLimitMiddleware
 from app.services.firestore_service import AIQuotaExceeded
+from app.services.pdf_render import RenderBusy
 from app.routers import (
     health, books, jobs, proposals, customers,
     settings as settings_router, chat, reports,
@@ -42,6 +43,13 @@ app.add_middleware(BodySizeLimitMiddleware, max_bytes=(settings.library_max_uplo
 @app.exception_handler(AIQuotaExceeded)
 async def _ai_quota_exceeded(_request: Request, exc: AIQuotaExceeded) -> JSONResponse:
     return JSONResponse(status_code=429, content={"detail": str(exc)})
+
+
+# ── Every PDF render slot busy (see services/pdf_render.py) → 503
+@app.exception_handler(RenderBusy)
+async def _render_busy(_request: Request, _exc: RenderBusy) -> JSONResponse:
+    return JSONResponse(status_code=503, headers={"Retry-After": "30"},
+                        content={"detail": "Hay varias exportaciones a PDF en curso. Intenta de nuevo en unos segundos."})
 
 
 # ── Routers ───────────────────────────────────────────────────────────────────

@@ -1,10 +1,13 @@
 """Templates router — manage reusable prompt/content templates."""
 from __future__ import annotations
 
-from typing import List, Optional
+import re
+from typing import Dict, List, Optional
+
 from fastapi import APIRouter, Depends, HTTPException, Query
 
 from app.dependencies.auth import CurrentUser, get_current_user
+from app.schemas.limits import DOCUMENT, SHORT
 from app.schemas.template import (
     TemplateCreate, TemplateUpdate, TemplateOut, TemplateListResponse,
     ApplyTemplateRequest,
@@ -120,6 +123,38 @@ async def delete_template(
 
 
 # ── Apply template (fill in variables) ───────────────────────────────────────
+_PLACEHOLDER = re.compile(r"\{([^{}]{1,%d})\}" % SHORT)
+
+
+class RenderTooLarge(ValueError):
+    pass
+
+
+def render_template(content: str, variables: Dict[str, str], max_chars: int = DOCUMENT) -> str:
+    """Replace {name} placeholders in ONE pass over the original template.
+
+    The old loop called str.replace once per variable, so a value containing
+    another placeholder ("{k1}{k1}") was expanded again by the next key: ~30
+    keys in a 600-byte request built a gigabyte string and killed the worker.
+    Here inserted values are never re-scanned, and the growth is tracked so a
+    template full of placeholders cannot exceed `max_chars` either.
+    Unknown placeholders stay as-is.
+    """
+    size = len(content)
+
+    def fill(m: re.Match) -> str:
+        nonlocal size
+        value = variables.get(m.group(1))
+        if value is None:
+            return m.group(0)
+        size += len(value) - len(m.group(0))
+        if size > max_chars:
+            raise RenderTooLarge()
+        return value
+
+    return _PLACEHOLDER.sub(fill, content)
+
+
 @router.post("/{template_id}/apply")
 async def apply_template(
     template_id: str,
@@ -131,9 +166,10 @@ async def apply_template(
     Returns the rendered content string.
     """
     template = await _get_template_for_user(template_id, user)
-    content = template["content"]
-    for key, value in body.variables.items():
-        content = content.replace(f"{{{key}}}", str(value))
+    try:
+        content = render_template(template.get("content") or "", body.variables)
+    except RenderTooLarge:
+        raise HTTPException(status_code=413, detail="La plantilla rellenada supera el tamaño máximo.")
     # Increment usage counter
     await templates_repo.update(template_id, {"usageCount": template.get("usageCount", 0) + 1})
     return {"rendered": content, "templateId": template_id}

@@ -25,7 +25,7 @@ from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional
 
 from app.services import gemini_service
-from app.services.text_utils import strip_code_fences
+from app.services.text_utils import strip_active_content, strip_code_fences
 
 # Types rendered as an HTML document (previewable + downloadable as PDF).
 DOCUMENT_TYPES = ("article", "newsletter", "one_pager", "whitepaper")
@@ -216,8 +216,6 @@ RULES:
 
 
 _WRAPPER_RE = re.compile(r"</?(html|head|body)[^>]*>", re.I)
-_DANGEROUS_RE = re.compile(r"<(script|style|iframe|object|embed)[^>]*>.*?</\1>", re.I | re.S)
-_ON_ATTR_RE = re.compile(r"\son\w+\s*=\s*(\"[^\"]*\"|'[^']*'|[^\s>]+)", re.I)
 
 
 def clean_html(text: str) -> str:
@@ -225,10 +223,7 @@ def clean_html(text: str) -> str:
     out = strip_code_fences(text)
     out = re.sub(r"<head[^>]*>.*?</head>", "", out, flags=re.I | re.S)
     out = _WRAPPER_RE.sub("", out)
-    out = _DANGEROUS_RE.sub("", out)
-    out = _ON_ATTR_RE.sub("", out)
-    out = re.sub(r"(href|src)\s*=\s*([\"'])\s*javascript:[^\"']*\2", r'\1="#"', out, flags=re.I)
-    return out.strip()
+    return strip_active_content(out).strip()
 
 
 def extract_title(document: str, fallback: str) -> str:

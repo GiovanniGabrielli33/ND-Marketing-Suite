@@ -10,6 +10,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import StreamingResponse
 
+from app.workers.enqueue import enqueue
 from app.dependencies.auth import CurrentUser, get_current_user
 from app.schemas.proposal import (
     ProposalCreate, ProposalUpdate, ProposalOut, ProposalListResponse,
@@ -120,7 +121,7 @@ async def generate_proposal_draft(
         "proposal_generation", user.sub,
         {"proposalId": proposal_id, "title": proposal.get("title"), "clientName": proposal.get("clientName")},
     )
-    task_generate_proposal.delay(job["id"], proposal_id, proposal, body.model_dump())
+    await enqueue(task_generate_proposal, job, job["id"], proposal_id, proposal, body.model_dump())
     return JobAccepted(job_id=job["id"])
 
 

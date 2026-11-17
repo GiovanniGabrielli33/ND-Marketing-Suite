@@ -40,7 +40,7 @@ from openai import (
 
 from app.config import settings
 from app.services.segments import segment_brief
-from app.services.text_utils import is_placeholder_title, strip_code_fences
+from app.services.text_utils import is_placeholder_title, strip_active_content, strip_code_fences
 from app.services.brand_service import (
     build_brand_instructions,
     build_fix_prompt,
@@ -225,10 +225,10 @@ _WRAPPER_TAGS_RE = re.compile(r"</?(html|head|body)[^>]*>", re.I)
 
 
 def clean_generated_html(text: str) -> str:
-    """Strip code fences and document wrappers the model may add despite instructions."""
+    """Strip code fences, document wrappers and anything executable."""
     t = strip_code_fences(text)
     t = re.sub(r"<head[^>]*>.*?</head>", "", t, flags=re.I | re.S)
-    return _WRAPPER_TAGS_RE.sub("", t).strip()
+    return strip_active_content(_WRAPPER_TAGS_RE.sub("", t)).strip()
 
 
 def _safe_json(text: str) -> Any:

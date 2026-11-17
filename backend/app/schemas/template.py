@@ -3,10 +3,10 @@ from __future__ import annotations
 
 from enum import Enum
 from typing import Optional, List, Dict, Any
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 from app.schemas.common import FirestoreDocOut
-from app.schemas.limits import DESCRIPTION, TEMPLATE, TagList
+from app.schemas.limits import DESCRIPTION, MAX_TAGS, SHORT, TEMPLATE, TagList
 
 
 class TemplateType(str, Enum):
@@ -52,4 +52,15 @@ class TemplateListResponse(BaseModel):
 
 
 class ApplyTemplateRequest(BaseModel):
-    variables: Dict[str, Any] = {}
+    variables: Dict[str, Any] = Field(default_factory=dict, max_length=MAX_TAGS)
+
+    @field_validator("variables")
+    @classmethod
+    def _bounded(cls, v: Dict[str, Any]) -> Dict[str, str]:
+        out: Dict[str, str] = {}
+        for key, value in v.items():
+            text = "" if value is None else str(value)
+            if len(key) > SHORT or len(text) > DESCRIPTION:
+                raise ValueError(f"Cada variable admite hasta {SHORT} caracteres de nombre y {DESCRIPTION} de valor.")
+            out[key] = text
+        return out

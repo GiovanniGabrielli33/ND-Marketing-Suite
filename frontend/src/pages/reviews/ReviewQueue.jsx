@@ -17,6 +17,7 @@ import Modal from '@/components/ui/Modal'
 import {
   ROLE_LABEL, ReviewActions, ReviewBadge, ReviewHistory, ReviewNote, fmtWhen, reviewSummary, useReviewerProfile,
 } from '@/components/review/ReviewBar'
+import { PREVIEW_CSP_META } from "@/lib/previewCsp";
 
 const KIND = {
   chapter:     { label: 'Capítulo',     icon: BookOpen },
@@ -34,7 +35,7 @@ const editorLink = (i) => ({
 }[i.kind])
 
 function HtmlPreview({ html }) {
-  const doc = `<!doctype html><html><head><meta charset="utf-8"><style>
+  const doc = `<!doctype html><html><head><meta charset="utf-8">${PREVIEW_CSP_META}<style>
     body{font-family:system-ui,-apple-system,"Segoe UI",sans-serif;font-size:14px;line-height:1.6;color:#1f2937;margin:16px}
     h1{font-size:22px}h2{font-size:18px}h3{font-size:16px}img{max-width:100%}</style></head><body>${html}</body></html>`
   return <iframe title="Contenido" sandbox="" srcDoc={doc} className="w-full h-[52vh] rounded-lg border border-gray-100 bg-white" />

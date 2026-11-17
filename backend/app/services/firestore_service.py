@@ -22,6 +22,7 @@ import logging
 from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, List, Optional
 
+from google.api_core import exceptions as gexc
 from google.cloud import firestore  # type: ignore[attr-defined]
 from google.cloud.firestore_v1.async_client import AsyncClient
 from google.cloud.firestore_v1 import AsyncDocumentReference
@@ -257,31 +258,44 @@ class AIQuotaExceeded(Exception):
 class JobsRepo(FirestoreRepo):
     collection = "jobs"
 
-    async def active_jobs(self, user_id: str) -> List[Dict[str, Any]]:
-        """In-flight (pending / processing, not stale) jobs of the user.
-        Equality / in filters only → no composite index needed."""
-        jobs = await self.list(filters=[("userId", "==", user_id),
-                                        ("status", "in", ["pending", "processing"])], limit=50)
+    ACTIVE_STATUSES = ["pending", "processing"]
+    LOCKS = "jobLocks"          # one doc per user, only used to serialise reservations
+
+    def _fresh(self, jobs: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
         cutoff = now_utc() - self.ACTIVE_JOB_STALE_AFTER
         return [j for j in jobs if (j.get("updatedAt") or j.get("createdAt") or cutoff) > cutoff]
 
-    async def ensure_capacity(self, user_id: str) -> None:
-        """Raise AIQuotaExceeded when the user already has too many AI jobs running.
-        Best-effort: on a query error the job is allowed."""
-        try:
-            running = len(await self.active_jobs(user_id))
-        except Exception:  # noqa: BLE001
-            logging.getLogger(__name__).exception("active jobs query failed; allowing")
-            return
+    @staticmethod
+    def _raise_if_full(running: int) -> None:
         if running >= settings.ai_max_active_jobs:
             raise AIQuotaExceeded(
                 f"Ya tienes {running} tareas de IA en curso (máximo {settings.ai_max_active_jobs}). "
                 "Espera a que alguna termine e intenta de nuevo.")
 
+    def _active_query(self, user_id: str):
+        """Equality / in filters only → no composite index needed."""
+        return (self._col()
+                .where(filter=firestore.FieldFilter("userId", "==", user_id))
+                .where(filter=firestore.FieldFilter("status", "in", self.ACTIVE_STATUSES))
+                .limit(50))
+
+    async def _reserve(self, txn, user_id: str, payload: Dict[str, Any]) -> None:
+        """Count + insert inside ONE transaction. Every reservation of the user
+        also reads and writes the same lock document, so concurrent requests
+        conflict and Firestore runs them one after another: the count can't be
+        stale. (Before, 10 parallel requests all passed a limit of 3.)"""
+        lock_ref = self.db.collection(self.LOCKS).document(user_id)
+        await lock_ref.get(transaction=txn)
+        jobs = [snap.to_dict() async for snap in self._active_query(user_id).stream(transaction=txn)]
+        self._raise_if_full(len(self._fresh(jobs)))
+        txn.set(self._doc(payload["id"]), payload)
+        txn.set(lock_ref, {"userId": user_id, "updatedAt": payload["createdAt"]})
+
     async def create_job(self, job_type: str, user_id: str, metadata: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
-        """Every job runs AI work: check the user's concurrency limit first."""
-        await self.ensure_capacity(user_id)
-        return await self.create({
+        """Every job runs AI work: reserve a slot of the user's concurrency limit."""
+        now = now_utc()
+        payload = {
+            "id": new_id(),
             "type": job_type,
             "status": "pending",
             "progress": 0,
@@ -289,7 +303,20 @@ class JobsRepo(FirestoreRepo):
             "error": None,
             "userId": user_id,
             "metadata": metadata or {},
-        })
+            "createdAt": now,
+            "updatedAt": now,
+        }
+        reserve = firestore.async_transactional(
+            lambda txn: self._reserve(txn, user_id, payload))
+        try:
+            await reserve(self.db.transaction(max_attempts=10))
+        except AIQuotaExceeded:
+            raise
+        except (gexc.Aborted, ValueError) as exc:
+            # Too much contention: the transaction could not commit in time.
+            logging.getLogger(__name__).warning("job reservation contended: %s", exc)
+            raise AIQuotaExceeded("Hay demasiadas solicitudes de IA a la vez. Intenta de nuevo en unos segundos.") from exc
+        return payload
 
     async def update_progress(self, job_id: str, progress: int, status: str = "processing") -> None:
         await self.update(job_id, {"progress": progress, "status": status})

@@ -45,7 +45,7 @@ async def test_reads_the_text_of_a_public_page():
 
 async def test_redirect_to_a_private_address_is_blocked():
     def handler(request):
-        if request.url.host == "ejemplo.cl":
+        if request.headers["host"] == "ejemplo.cl":
             return httpx.Response(302, headers={"location": "http://interno.cl/admin"})
         return httpx.Response(200, text=PAGE)
     with _dns({"ejemplo.cl": "93.184.216.34", "interno.cl": "192.168.1.10"}):
@@ -80,3 +80,47 @@ def test_title_falls_back_to_h1_not_to_a_menu_heading():
     assert page["title"] == "Qué es lead scoring"
     assert _readable("<head><title>Lead Scoring &amp; más | Blog</title></head><h3>Blogs</h3><p>x</p>")["title"] == \
         "Lead Scoring & más | Blog"
+
+
+async def test_dns_rebinding_cannot_switch_to_an_internal_ip():
+    """The audit's rebinding domain answered 8.8.8.8 to the check and 127.0.0.1
+    to the connection. Now DNS is resolved once and the connection goes to the
+    checked IP, with the real name only in the Host header and the TLS SNI."""
+    answers = iter(["8.8.8.8", "127.0.0.1", "127.0.0.1"])
+    lookups = []
+
+    async def rebinding(host, port, type=0):
+        lookups.append(host)
+        return [(socket.AF_INET, socket.SOCK_STREAM, 6, "", (next(answers), 0))]
+
+    seen = {}
+
+    def handler(request):
+        seen.update(ip=request.url.host, host=request.headers["host"],
+                    sni=request.extensions.get("sni_hostname"))
+        return httpx.Response(200, text=PAGE, headers={"content-type": "text/html"})
+
+    with patch("asyncio.base_events.BaseEventLoop.getaddrinfo", side_effect=rebinding):
+        await web_fetch.fetch_page("https://rebind.example/pagina?x=1", _client(handler))
+    assert seen == {"ip": "8.8.8.8", "host": "rebind.example", "sni": "rebind.example"}
+    assert lookups == ["rebind.example"]                  # resolved once, never again by httpx
+
+
+async def test_every_address_of_the_name_must_be_public():
+    async def mixed(host, port, type=0):
+        return [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("8.8.8.8", 0)),
+                (socket.AF_INET, socket.SOCK_STREAM, 6, "", ("10.0.0.1", 0))]
+    with patch("asyncio.base_events.BaseEventLoop.getaddrinfo", side_effect=mixed):
+        with pytest.raises(web_fetch.FetchError, match="pública"):
+            await web_fetch.fetch_page("http://mixto.example/", _client(lambda r: httpx.Response(200, text=PAGE)))
+
+
+@pytest.mark.parametrize("url, expected", [
+    ("https://ejemplo.cl/a?b=1#frag", "https://93.184.216.34/a?b=1"),
+    ("http://ejemplo.cl", "http://93.184.216.34/"),
+    ("https://ejemplo.cl:443/x", "https://93.184.216.34:443/x"),
+], ids=["path-query", "no-path", "explicit-port"])
+async def test_pinned_url(url, expected):
+    with _dns({"ejemplo.cl": "93.184.216.34"}):
+        pinned = await web_fetch._public_or_raise(url)
+    assert pinned == (expected, "ejemplo.cl")
