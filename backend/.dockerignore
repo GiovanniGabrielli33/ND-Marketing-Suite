@@ -1,0 +1,22 @@
+# Never bake secrets into the image: docker-compose injects them at run time
+# (env_file + the ./backend bind mount) and Cloud Run uses its own secrets.
+.env
+.env.*
+!.env.example
+service-account*.json
+*.pem
+*.key
+
+# Local tooling, caches and reports
+.git
+.coverage
+.coverage.*
+htmlcov/
+.mypy_cache/
+.pytest_cache/
+.ruff_cache/
+**/__pycache__/
+*.py[cod]
+metricas_resultados/
+tests/
+=*
