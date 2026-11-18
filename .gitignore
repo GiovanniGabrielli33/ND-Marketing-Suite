@@ -39,3 +39,4 @@ keycloak/*.raw.json
 
 # Outputs of backend/scripts/medir_metricas.py (regenerated on every run)
 backend/metricas_resultados/
+reporte_rf.json
