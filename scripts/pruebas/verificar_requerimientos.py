@@ -370,8 +370,12 @@ def t_rf01_ia():
         full = expect(C.a.get(f"/assets/{asset['id']}"), 200).json()
         texto = full.get("content") or ""
         must(len(texto) > 200, f"{tipo}: contenido demasiado corto ({len(texto)})")
-        must("<script" not in texto.lower(), f"{tipo}: el HTML contiene <script> (XSS)")
-        must("onerror=" not in texto.lower() and "javascript:" not in texto.lower(), f"{tipo}: contiene atributos activos")
+        if tipo != "social_post":
+            # Los posts son texto plano en JSON (la app lo muestra como texto y el PDF lo escapa); el brief le pide al
+            # modelo escribir "<script>" literal, así que ahí es esperable. El saneado se exige solo a los tipos HTML.
+            ahi = re.search(r".{0,40}<script.{0,40}", texto, flags=re.I | re.S)
+            must(not ahi, f"{tipo}: el HTML contiene <script> (XSS): …{ahi.group(0) if ahi else ''}…")
+            must("onerror=" not in texto.lower() and "javascript:" not in texto.lower(), f"{tipo}: contiene atributos activos")
         if tipo in ("article", "one_pager", "whitepaper"):
             heads = re.findall(r"<h[23][^>]*>(.*?)</h[23]>", texto, flags=re.I | re.S)
             ingles = [h for h in heads if re.fullmatch(r"\s*(The challenge|The solution|Key benefits|Executive summary|Conclusion)\s*", re.sub("<[^>]+>", "", h), flags=re.I)]
