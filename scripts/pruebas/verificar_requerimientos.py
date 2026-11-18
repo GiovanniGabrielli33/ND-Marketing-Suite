@@ -210,9 +210,9 @@ class Ctx:
         return self.cache[k]
 
     def publication(self, api: Optional[Api] = None, channel: str = "blog", content: str = "<h1>Pieza</h1><p>Contenido de prueba.</p>",
-                    **extra) -> Dict[str, Any]:
+                    bk: Optional[Dict[str, str]] = None, **extra) -> Dict[str, Any]:
         api = api or self.a
-        bk = self.book(api)
+        bk = bk or self.book(api)
         body = {"source": {"type": "chapter", "refId": bk["chapterId"], "bookId": bk["bookId"]}, "channel": channel,
                 "title": f"{PREFIX} pub {channel}", "content": content, **extra}
         r = expect(api.post("/publications", json=body), 200, 201)
@@ -874,8 +874,16 @@ def t_rf08_export():
 
 @check("RF-MKT-08", "[IA] Adaptar a canal: X ≤280, LinkedIn ≤3000, correo con asunto, sin <script>", ia=True)
 def t_rf08_ia():
+    # Guardarraíl: una fuente de menos de 50 palabras no se adapta (el modelo solo inventaría).
+    corta = C.publication(channel="x", content="")
+    expect(C.a.post(f"/publications/{corta['id']}/adapt", json={"language": "Español"}), 422, msg="fuente corta")
+    parrafo = ("El lead scoring prioriza prospectos según su ajuste con el cliente ideal y su comportamiento reciente. "
+               "Una pyme B2B puede partir con cinco reglas simples: cargo, tamaño de empresa, visitas al sitio, "
+               "descargas de contenido y respuestas a correos. Cada regla suma o resta puntos y, al superar un umbral, "
+               "el prospecto pasa a ventas con contexto suficiente para una primera llamada útil. ")
+    largo = C.book(key="rf08_largo", content=f"<h1>Guía de lead scoring</h1><p>{parrafo * 2}</p>")
     for canal, lim in (("x", 280), ("linkedin", 3000), ("email", None)):
-        pub = C.publication(channel=canal, content="")
+        pub = C.publication(channel=canal, content="", bk=largo)
         r = expect(C.a.post(f"/publications/{pub['id']}/adapt", json={"language": "Español"}), 202, msg=f"adaptar a {canal}")
         j = poll_job(C.a, r.json()["job_id"])
         must(j["status"] == "completed", f"{canal}: falló: {j.get('error')}")
@@ -1185,6 +1193,11 @@ def run(args) -> int:
     for rf, d in resumen.items():
         est = FAIL if d[FAIL] else (WARN if d[WARN] else (OK if d[OK] else SKIP))
         print(f"  {rf:<12} {est:<5} ({d[OK]} ok, {d[FAIL]} fallan, {d[WARN]} avisos, {d[SKIP]} omitidas)")
+    problemas = [r for r in RESULTS if r["estado"] in (FAIL, WARN)]
+    if problemas:
+        print("\n  DETALLE DE FALLOS Y AVISOS")
+        for r in problemas:
+            print(f"  [{r['estado']}] {r['rf']}  {r['titulo']}\n         ↳ {r['detalle']}")
     ruta = args.reporte
     try:
         with open(ruta, "w", encoding="utf-8") as f:
