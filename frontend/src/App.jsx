@@ -70,7 +70,7 @@ export default function App() {
     <ErrorBoundary fullPage>
     <ReactKeycloakProvider
       authClient={keycloak}
-      initOptions={{ onLoad: 'login-required', checkLoginIframe: false }}
+      initOptions={{ onLoad: 'login-required', checkLoginIframe: false, pkceMethod: 'S256' }}
       onEvent={onKeycloakEvent}
       onTokens={onKeycloakTokens}
     >

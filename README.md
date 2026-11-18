@@ -165,7 +165,11 @@ is never overwritten.
 2. Approval workflow (RF-MKT-10), optional: `powershell -ExecutionPolicy Bypass -File scripts\keycloak\roles_aprobacion.ps1`
    creates one test user per role (`rita.redactora`, `ruben.revisor`, `ana.aprobadora`; the
    password is asked at runtime). A user without any of these roles works in individual mode.
-3. After changing the realm (new client, role, setting), refresh the backup with
+3. Realm created before the security hardening: run
+   `powershell -ExecutionPolicy Bypass -File scripts\keycloak\endurecer_realm.ps1` once
+   (PKCE S256 required for `nd-frontend`, no password grant on the realm's `admin-cli`).
+   Fresh installs already get these values from the versioned realm.
+4. After changing the realm (new client, role, setting), refresh the backup with
    `scripts\keycloak\exportar_realm.ps1` and review the raw export before replacing the versioned file.
 
 ### 4. Run backend directly (without Docker)
