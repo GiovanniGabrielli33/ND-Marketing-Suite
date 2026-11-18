@@ -70,6 +70,11 @@ services:
       - ./backend/.env
     environment:
       - CELERY_BROKER_URL=redis://redis:6379/0
+    volumes:
+      # The image no longer contains secrets (backend/.dockerignore). api and
+      # worker get them through the ./backend bind mount; flower only needs the
+      # Firestore credentials file that app.workers imports at start-up.
+      - ./backend/service-account.json:/app/service-account.json:ro
     depends_on:
       - redis
     command: >
