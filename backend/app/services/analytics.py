@@ -372,12 +372,16 @@ def parse_csv(data: bytes) -> Tuple[str, List[ParsedRow]]:
     if len(data) > MAX_IMPORT_BYTES:
         raise ImportFileError("El archivo supera los 2 MB.")
     text = _decode(data)
+    # A binary file renamed to .csv. Python < 3.11 makes csv.reader raise on NUL; newer versions don't,
+    # so reject it explicitly instead of depending on the interpreter.
+    if "\x00" in text:
+        raise ImportFileError("El archivo no es un CSV válido (contiene caracteres no permitidos).")
     first = text.splitlines()[0] if text.splitlines() else ""
     delimiter = max((",", ";", "\t"), key=first.count)
     try:
         lines = list(csv.reader(io.StringIO(text), delimiter=delimiter))
-    except csv.Error as exc:  # e.g. NUL bytes: a binary file renamed to .csv
-        raise ImportFileError("El archivo no es un CSV válido (contiene caracteres no permitidos).") from exc
+    except csv.Error as exc:
+        raise ImportFileError("El archivo no es un CSV válido.") from exc
 
     # Some exports put a title or a description above the header.
     header_idx, columns = None, {}
