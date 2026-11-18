@@ -99,15 +99,24 @@ def fmt_error(r: httpx.Response) -> str:
 #  Cliente HTTP + login Keycloak (PKCE, igual que el frontend)
 # ══════════════════════════════════════════════════════════════════════════════
 class Api:
-    def __init__(self, base: str, token: Optional[str], name: str = ""):
+    # El token de Keycloak dura 5 min; se renueva antes de que venza (las corridas con --ia pasan de eso).
+    TOKEN_MAX_EDAD = 200
+
+    def __init__(self, base: str, token: Optional[str], name: str = "",
+                 relogin: Optional[Callable[[], str]] = None):
         self.name = name
         self.token = token
+        self.relogin = relogin
+        self.token_t0 = time.time()
         # Sin reutilizar conexiones: si el servidor cierra una tras un 500/413, la siguiente prueba no se contamina.
         self.c = httpx.Client(base_url=base.rstrip("/") + "/api/v1", timeout=90,
                               limits=httpx.Limits(max_keepalive_connections=0))
 
     def req(self, method: str, path: str, **kw) -> httpx.Response:
         headers = dict(kw.pop("headers", {}) or {})
+        if self.relogin and time.time() - self.token_t0 > self.TOKEN_MAX_EDAD:
+            self.token = self.relogin()
+            self.token_t0 = time.time()
         if self.token:
             headers["Authorization"] = f"Bearer {self.token}"
         return self.c.request(method, path, headers=headers, **kw)
@@ -1214,7 +1223,11 @@ def main() -> int:
 
     def sesion(nombre: str, usuario: str, env_pass: str) -> Api:
         pwd = os.environ.get(env_pass) or getpass.getpass(f"Contraseña de {usuario}: ")
-        return Api(args.base, keycloak_login(kc, host, args.realm, args.client, usuario, pwd), nombre)
+
+        def login() -> str:
+            return keycloak_login(kc, host, args.realm, args.client, usuario, pwd)
+
+        return Api(args.base, login(), nombre, relogin=login)
 
     if args.token:
         C.a = Api(args.base, args.token, "A")
