@@ -26,6 +26,13 @@ app = FastAPI(
     openapi_url="/openapi.json" if settings.app_debug else None,
 )
 
+# Middleware order: the LAST one added is the OUTERMOST. CORS goes last so that every
+# response, including the 413 from the size limit, carries its headers (otherwise the
+# browser reports a CORS error instead of "too large").
+# ── Request size: the largest legit body is a library upload (+1 MB of form
+# overhead); anything bigger is rejected before it is read.
+app.add_middleware(BodySizeLimitMiddleware, max_bytes=(settings.library_max_upload_mb + 1) * 1024 * 1024)
+
 # ── CORS ──────────────────────────────────────────────────────────────────────
 app.add_middleware(
     CORSMiddleware,
@@ -34,10 +41,6 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
-
-# ── Request size: the largest legit body is a library upload (+1 MB of form
-# overhead); anything bigger is rejected before it is read.
-app.add_middleware(BodySizeLimitMiddleware, max_bytes=(settings.library_max_upload_mb + 1) * 1024 * 1024)
 
 # ── Too many AI jobs running for the user → 429 (raised by JobsRepo.create_job)
 @app.exception_handler(AIQuotaExceeded)

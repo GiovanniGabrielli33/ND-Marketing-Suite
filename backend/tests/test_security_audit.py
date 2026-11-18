@@ -117,6 +117,18 @@ async def test_api_rejects_huge_bodies(client):
     assert res.status_code == 413
 
 
+@pytest.mark.asyncio
+async def test_413_response_still_carries_cors_headers(client):
+    """CORS must be the outermost middleware: a browser can only read the 413 if it has CORS headers."""
+    from app.config import settings
+    big = b"x" * ((settings.library_max_upload_mb + 1) * 1024 * 1024 + 1)
+    origin = settings.cors_origins[0]
+    res = await client.post("/api/v1/chat", content=big,
+                            headers={"content-type": "application/json", "Origin": origin})
+    assert res.status_code == 413
+    assert res.headers.get("access-control-allow-origin") == origin
+
+
 # ── 4. Customer CSV import is bounded ─────────────────────────────────────────
 @pytest.mark.asyncio
 async def test_customer_import_rejects_files_over_2mb(client):
