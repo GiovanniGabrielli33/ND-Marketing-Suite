@@ -374,7 +374,10 @@ def parse_csv(data: bytes) -> Tuple[str, List[ParsedRow]]:
     text = _decode(data)
     first = text.splitlines()[0] if text.splitlines() else ""
     delimiter = max((",", ";", "\t"), key=first.count)
-    lines = list(csv.reader(io.StringIO(text), delimiter=delimiter))
+    try:
+        lines = list(csv.reader(io.StringIO(text), delimiter=delimiter))
+    except csv.Error as exc:  # e.g. NUL bytes: a binary file renamed to .csv
+        raise ImportFileError("El archivo no es un CSV válido (contiene caracteres no permitidos).") from exc
 
     # Some exports put a title or a description above the header.
     header_idx, columns = None, {}

@@ -286,3 +286,9 @@ def test_template_lists_only_published_pieces():
     assert len(lines) == 2 and lines[1].startswith('p1;https://x.com/1;linkedin;"Hola; mundo"')
     _, rows = an.parse_csv(text.encode())        # the template itself parses (rows without metrics)
     assert rows[0].error == "la fila no trae métricas"
+
+
+def test_parse_csv_rejects_binary_content_with_a_clear_error():
+    """A NUL byte used to escape as csv.Error → HTTP 500 on /analytics/import."""
+    with pytest.raises(an.ImportFileError):
+        an.parse_csv(b"publicationId,impressions\n\x00\x01x,5\n")
