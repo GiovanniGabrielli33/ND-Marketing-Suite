@@ -18,6 +18,7 @@ from app.schemas.proposal import (
 )
 from app.schemas.job import JobAccepted
 from app.services.firestore_service import books_repo, proposals_repo, jobs_repo
+from app.services.domain_guard import require_in_scope, subject
 from app.workers.tasks.content_tasks import task_generate_proposal
 
 router = APIRouter(prefix="/proposals", tags=["Proposals"])
@@ -117,6 +118,7 @@ async def generate_proposal_draft(
     user: CurrentUser = Depends(get_current_user),
 ):
     proposal = await _get_proposal_for_user(proposal_id, user)
+    await require_in_scope(subject(proposal, "title", "clientName", "description"))
     job = await jobs_repo.create_job(
         "proposal_generation", user.sub,
         {"proposalId": proposal_id, "title": proposal.get("title"), "clientName": proposal.get("clientName")},

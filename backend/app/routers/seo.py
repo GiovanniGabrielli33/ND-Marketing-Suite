@@ -21,6 +21,7 @@ from app.dependencies.auth import CurrentUser, get_current_user
 from app.schemas.seo import SeoFields, SeoState, SeoSuggestions, SeoSuggestRequest
 from app.services import content_agents, seo, seo_ai
 from app.services.brand_service import brand_context, load_brand
+from app.services.domain_guard import require_in_scope
 from app.services.firestore_service import assets_repo, books_repo, now_utc, publications_repo
 
 router = APIRouter(prefix="/seo", tags=["SEO"])
@@ -133,6 +134,7 @@ async def suggest_seo(
 ):
     piece = await _piece(kind, item_id, body.bookId, user)
     keyword = body.focusKeyword if body.focusKeyword is not None else piece.stored.get("focusKeyword", "")
+    await require_in_scope(piece.doc.get("title"), str(piece.doc.get("content") or ""))
     try:
         with brand_context(await load_brand(user.sub)):          # RF-MKT-07 applies to the suggestions too
             return await seo_ai.suggest(

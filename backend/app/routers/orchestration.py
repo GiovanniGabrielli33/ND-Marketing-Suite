@@ -19,6 +19,7 @@ from app.workers.enqueue import enqueue
 from app.dependencies.auth import CurrentUser, get_current_user
 from app.schemas.orchestration import DossierEdit, RunCreate, RunList, RunOut
 from app.services import content_agents
+from app.services.domain_guard import require_in_scope, subject
 from app.services import orchestrator as orch
 from app.services.firestore_service import AIQuotaExceeded, agent_runs_repo, books_repo, jobs_repo
 from app.workers.tasks.orchestration_tasks import task_run_orchestration
@@ -61,6 +62,7 @@ async def create_run(body: RunCreate, user: CurrentUser = Depends(get_current_us
         chapters = await books_repo.get_chapters(body.bookId)
         book_source = {"title": book.get("title") or "Libro", "text": content_agents.book_context(book, chapters)}
         brief["bookTitle"] = book.get("title")
+    await require_in_scope(subject(brief, "topic", "audience", "focusKeyword", "keywords", "instructions", "bookTitle"))
     run = await agent_runs_repo.create({
         "userId": user.sub, "status": "queued", "brief": brief, "bookSource": book_source,
         "pauseAfterResearch": body.pauseAfterResearch, "stages": _new_stages(),

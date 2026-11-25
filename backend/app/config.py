@@ -86,6 +86,10 @@ class Settings(BaseSettings):
     #   nvidia → free hosted NIM models; fallback when there is no Gemini key.
     llm_provider: Literal["gemini", "nvidia"] = "gemini"
 
+    # Scope guard: the AI only works on marketing (app/services/domain_guard.py). Kill switch in case the
+    # classifier misbehaves in production: SCOPE_GUARD_ENABLED=false lets every request through.
+    scope_guard_enabled: bool = True
+
     # ── Google Gemini (OpenAI-compatible endpoint) ───────────────────────────
     gemini_api_key: str = ""
     gemini_base_url: str = "https://generativelanguage.googleapis.com/v1beta/openai/"

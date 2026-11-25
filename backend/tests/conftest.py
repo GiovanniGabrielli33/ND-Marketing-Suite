@@ -127,3 +127,16 @@ def fake_job(job_type: str = "test_job") -> dict:
         "createdAt":  "2024-01-01T00:00:00Z",
         "updatedAt":  "2024-01-01T00:00:00Z",
     }
+
+
+# ── Scope guard off by default ────────────────────────────────────────────────
+# The guard makes an extra LLM call per request; tests never reach the real classifier. The tests of the
+# guard itself (test_scope_guard.py) switch it back on.
+@pytest.fixture(autouse=True)
+def _scope_guard_off(monkeypatch):
+    from app.config import settings
+    from app.services import domain_guard
+    monkeypatch.setattr(settings, "scope_guard_enabled", False)
+    domain_guard._cache.clear()
+    yield
+    domain_guard._cache.clear()
