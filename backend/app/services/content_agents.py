@@ -25,6 +25,7 @@ from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional
 
 from app.services import gemini_service
+from app.services.quality import ANTI_GENERIC_RULES, find_generic
 from app.services.text_utils import strip_active_content, strip_code_fences
 
 # Types rendered as an HTML document (previewable + downloadable as PDF).
@@ -211,7 +212,9 @@ RULES:
 {rules}
 - Stay faithful to the source: do not contradict it and do not add facts about real companies or people.
 - Output clean HTML only: <h1>, <h2>, <h3>, <p>, <ul>, <ol>, <li>, <strong>, <em>, <blockquote>.
-- No <html>, <head>, <body>, <style> or <script> tags, no markdown, no code fences, no comments before or after."""
+- No <html>, <head>, <body>, <style> or <script> tags, no markdown, no code fences, no comments before or after.
+
+{ANTI_GENERIC_RULES}"""
     return [{"role": "system", "content": agent.role}, {"role": "user", "content": user}]
 
 
@@ -279,6 +282,10 @@ def problems(agent: ContentAgent, document: str, language: str = "Español") -> 
     text = _plain(document)
     if len(text.split()) < 120:
         issues.append("the text is far too short")
+    generic = find_generic(document)
+    if generic:
+        issues.append("it uses generic filler phrases (" + "; ".join(generic) + "): replace each with a "
+                      "concrete statement taken from the source, or delete the sentence")
     if not re.search(r"<h1[^>]*>", document, re.I):
         issues.append("there is no <h1> title")
     if len(re.findall(r"<h2[^>]*>", document, re.I)) < agent.min_headings:
@@ -338,9 +345,12 @@ OUTPUT LANGUAGE: {language}
 TONE: {gemini_service.STYLE_PROMPTS.get(tone, tone)}
 PLATFORM RULES: max {meta['chars']} characters. {meta['note']}
 Start with a hook in the first line, deliver one concrete insight, end with a call to action.
+
+{ANTI_GENERIC_RULES}
+
 Output ONLY the post text: no labels, no quotes, no commentary."""
-        text = strip_code_fences(await gemini_service._chat_completion(
-            [{"role": "user", "content": prompt}]))
+        text = strip_code_fences(await gemini_service.remove_generic(strip_code_fences(
+            await gemini_service._chat_completion([{"role": "user", "content": prompt}]))))
         if len(text) > meta["chars"]:
             text = text[: meta["chars"] - 1].rstrip() + "…"
         posts.append({"platform": platform, "content": text, "characterCount": len(text)})

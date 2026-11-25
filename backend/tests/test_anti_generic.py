@@ -1,0 +1,123 @@
+"""Anti-generic writing — stock filler ("en el mundo actual…") is detected, fed back to the
+retry loop and rewritten once; the rules reach every generation prompt."""
+from __future__ import annotations
+
+from unittest.mock import AsyncMock, patch
+
+import pytest
+
+from app.services.quality import ANTI_GENERIC_RULES, find_generic, is_better_rewrite
+
+
+# ── detector ──────────────────────────────────────────────────────────────────
+
+@pytest.mark.parametrize("text, expected", [
+    ("En el mundo actual, las ventas cambian.", ["en el mundo actual"]),
+    ("Hoy en día todos venden online.", ["hoy en día"]),
+    ("Lleva tu negocio al siguiente nivel.", ["lleva tu negocio al siguiente nivel"]),
+    ("No dudes en escribirnos. Sin lugar a dudas, funciona.", ["no dudes en", "sin lugar a dudas"]),
+    ("In today's fast-paced world, brands must adapt.", ["in today's fast-paced world"]),
+    ("This game-changer will help you delve into data.", ["game-changer", "delve"]),
+    ("<p>En la era <strong>digital</strong> compramos distinto.</p>", ["en la era digital"]),
+    ("Es importante destacar que HOY EN DÍA importa.", ["es importante destacar", "hoy en día"]),
+])
+def test_generic_phrases_are_found(app, text, expected):
+    assert find_generic(text) == expected
+
+
+@pytest.mark.parametrize("text", [
+    "",
+    "Vendimos 40 pies de limón el sábado; el 30% se compró por Instagram.",
+    "El día de hoy abrimos a las 9. Nuestra masa descansa 24 horas.",
+    "Subimos el nivel de stock de limones antes del feriado.",
+    "Develamos el nuevo sabor el viernes.",           # not "delve"
+])
+def test_specific_copy_is_not_flagged(app, text):
+    assert find_generic(text) == []
+
+
+def test_repeated_phrase_is_reported_once(app):
+    assert find_generic("Hoy en día A. Hoy en día B.") == ["hoy en día"]
+
+
+# ── rewrite acceptance ────────────────────────────────────────────────────────
+
+def test_rewrite_must_remove_filler_without_gutting_the_text(app):
+    original = "<p>" + "texto concreto " * 20 + " hoy en día </p>"
+    before = find_generic(original)
+    good = original.replace(" hoy en día ", "")
+    assert is_better_rewrite(original, good, before, find_generic(good))
+    assert not is_better_rewrite(original, original, before, find_generic(original))     # nothing changed
+    assert not is_better_rewrite(original, "", before, [])                               # empty
+    assert not is_better_rewrite(original, "<p>ok</p>", before, [])                      # deleted the content
+
+
+# ── remove_generic (one corrective pass) ──────────────────────────────────────
+
+@pytest.mark.asyncio
+async def test_clean_text_costs_no_extra_call(app):
+    from app.services import gemini_service as g
+    chat = AsyncMock()
+    with patch.object(g, "_chat_completion", chat):
+        assert await g.remove_generic("Vendimos 40 pies el sábado.") == "Vendimos 40 pies el sábado."
+    chat.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_generic_text_gets_one_corrective_rewrite(app):
+    from app.services import gemini_service as g
+    original = "Hoy en día vender es difícil. Nuestros pies de limón se hornean cada mañana en Ñuñoa y salen a las 8."
+    fixed = "Nuestros pies de limón se hornean cada mañana en Ñuñoa y salen a las 8."
+    chat = AsyncMock(return_value=fixed)
+    with patch.object(g, "_chat_completion", chat):
+        out = await g.remove_generic(original)
+    assert out == fixed and chat.await_count == 1
+    assert "hoy en día" in chat.await_args.args[0][0]["content"]
+
+
+@pytest.mark.asyncio
+async def test_failed_rewrite_keeps_the_original(app):
+    from app.services import gemini_service as g
+    original = "Hoy en día vender es difícil. Nuestros pies de limón se hornean cada mañana en Ñuñoa."
+    with patch.object(g, "_chat_completion", AsyncMock(return_value=original)):
+        assert await g.remove_generic(original) == original
+
+
+# ── the rules reach every generation path ─────────────────────────────────────
+
+def _article(extra: str = "") -> str:
+    para = "<p>" + "Calificamos leads con tres señales concretas del CRM y del correo. " * 6 + "</p>"
+    return ("<h1>Cómo calificar leads B2B</h1>" + extra + para
+            + "".join(f"<h2>Sección {i}</h2>{para}" for i in range(1, 4)) + para)
+
+
+@pytest.mark.asyncio
+async def test_document_with_filler_is_retried_with_the_phrase_as_feedback(app):
+    from app.services import content_agents
+    chat = AsyncMock(side_effect=[_article("<p>En el mundo actual, calificar leads es clave.</p>"), _article()])
+    with patch.object(content_agents.gemini_service, "_chat_completion", chat):
+        doc = await content_agents.write_document("article", "TOPIC: leads", "Español", "professional")
+    assert chat.await_count == 2
+    assert "en el mundo actual" in chat.await_args_list[1].args[0][-1]["content"]
+    assert "en el mundo actual" not in doc["html"].lower()
+
+
+def test_document_prompt_carries_the_rules(app):
+    from app.services import content_agents
+    user = content_agents.build_messages(content_agents.AGENTS["article"], "TOPIC: x", "Español", "tone")[1]
+    assert ANTI_GENERIC_RULES in user["content"]
+
+
+@pytest.mark.asyncio
+async def test_chapter_and_social_prompts_carry_the_rules_and_get_the_filler_pass(app):
+    from app.services import content_agents, gemini_service as g
+    chat = AsyncMock(return_value="<p>Texto específico sobre pies de limón de Ñuñoa.</p>")
+    with patch.object(g, "_chat_completion", chat):
+        await g.generate_chapter_content("Libro", "desc", "Capítulo uno", "dir")
+        await g.generate_social_posts("Libro", "resumen", ["linkedin"])
+    assert all("WRITING QUALITY" in c.args[0][0]["content"] for c in chat.await_args_list)
+
+    chat = AsyncMock(return_value="Post concreto sobre pies de limón.")
+    with patch.object(content_agents.gemini_service, "_chat_completion", chat):
+        await content_agents.write_social_posts("TOPIC: x", ["linkedin"], "Español")
+    assert "WRITING QUALITY" in chat.await_args.args[0][0]["content"]
