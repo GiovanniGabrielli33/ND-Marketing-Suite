@@ -30,6 +30,7 @@ from app.schemas.publication import (
     _check_content,
 )
 from app.services import channel_adapter, content_agents, publication_export, review
+from app.services.domain_guard import require_in_scope
 from app.services.firestore_service import (
     assets_repo, books_repo, campaigns_repo, jobs_repo, now_utc, publications_repo,
 )
@@ -350,6 +351,7 @@ async def adapt_publication(
             detail="La fuente no tiene contenido suficiente para generar la publicación.",
         )
 
+    await require_in_scope(source, body.instructions)
     options = {
         "language":     content_agents.language_name(body.language),
         "tone":         body.tone,

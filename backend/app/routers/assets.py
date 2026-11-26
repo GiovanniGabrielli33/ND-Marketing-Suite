@@ -38,6 +38,7 @@ from app.schemas.asset import (
 from app.schemas.job import JobAccepted
 from app.services.firestore_service import AIQuotaExceeded, assets_repo, jobs_repo, books_repo, now_utc
 from app.services import content_agents, review
+from app.services.domain_guard import require_in_scope, subject
 from app.services.storage_service import storage_service
 from app.workers.tasks.asset_tasks import (
     task_generate_content_asset,
@@ -246,6 +247,7 @@ async def _source_for(body_book_id: Optional[str], brief, user: CurrentUser) -> 
 
 async def _enqueue_content_asset(asset_type: str, source_text: str, meta: dict, options: dict,
                                  user: CurrentUser, fallback_title: str) -> JobAccepted:
+    await require_in_scope(source_text)
     asset = await assets_repo.create({
         "type": asset_type, "bookId": meta.get("bookId"), "userId": user.sub,
         "status": "pending", "title": fallback_title,
@@ -310,6 +312,7 @@ async def generate_social_posts(
     if body.chapterId:
         chapters = await books_repo.get_chapters(book_id)
         chapter = next((c for c in chapters if c["id"] == body.chapterId), None)
+    await require_in_scope(subject(book, "title", "description", "keywords"), subject(chapter, "title", "description"))
     asset = await assets_repo.create({
         "type": "social_post", "bookId": book_id, "userId": user.sub,
         "status": "pending", "title": f"Social Posts — {book['title']}",
@@ -328,6 +331,7 @@ async def generate_infographic(
     user:    CurrentUser = Depends(get_current_user),
 ):
     book = await _get_book_for_user(book_id, user)
+    await require_in_scope(subject(book, "title", "description", "keywords"))
     asset = await assets_repo.create({
         "type": "infographic", "bookId": book_id, "userId": user.sub,
         "status": "pending", "title": f"Infografía — {book['title']}",

@@ -9,6 +9,7 @@ from pydantic import BaseModel, Field
 from app.dependencies.auth import CurrentUser, get_current_user
 from app.schemas.seo import SeoAnalyzeRequest, SeoReport
 from app.services import gemini_service, seo
+from app.services.domain_guard import require_in_scope
 
 router = APIRouter(prefix="/analysis", tags=["Content Analysis"])
 
@@ -47,6 +48,7 @@ async def ai_detection(
     Uses heuristic analysis via Gemini (not a dedicated detector model).
     Returns: score 0-100, indicators, suggestions to humanise.
     """
+    await require_in_scope(body.content)
     prompt = (
         "You are an AI content detection expert. Analyse the following text and estimate:\n"
         "1. AI probability score (0-100, where 100 = definitely AI-generated)\n"
@@ -73,6 +75,7 @@ async def plagiarism_check(
     patterns and common phrases that may indicate derivative content.
     Returns: originality_score, flagged_phrases, recommendations.
     """
+    await require_in_scope(body.content)
     prompt = (
         "You are a content originality expert. Analyse the following text for:\n"
         "1. Originality score (0-100, where 100 = fully original)\n"

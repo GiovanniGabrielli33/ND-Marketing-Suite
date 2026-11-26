@@ -19,6 +19,7 @@ from app.workers.enqueue import enqueue
 from app.dependencies.auth import CurrentUser, get_current_user
 from app.schemas.job import JobAccepted
 from app.services.firestore_service import books_repo, jobs_repo
+from app.services.domain_guard import require_in_scope, subject
 from app.workers.tasks.content_tasks import task_translate_book
 
 router = APIRouter(prefix="/books", tags=["Publishing"])
@@ -100,6 +101,7 @@ async def translate_book(
             detail="Ya hay una traducción en curso para este libro. Espera a que termine.",
         )
 
+    await require_in_scope(subject(book, "title", "description", "keywords"))
     job = await jobs_repo.create_job(
         "book_translation",
         user.sub,

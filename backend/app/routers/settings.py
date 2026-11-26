@@ -7,6 +7,7 @@ from typing import Any, Dict, List, Optional
 
 from app.dependencies.auth import CurrentUser, get_current_user
 from app.services import gemini_service
+from app.services.domain_guard import require_in_scope
 from app.services.brand_service import (
     brand_context,
     build_brand_instructions,
@@ -108,6 +109,7 @@ async def preview_brand_guidelines(
             detail="Configura y activa al menos un lineamiento de marca antes de probar.",
         )
 
+    await require_in_scope(body.prompt)            # a custom preview prompt is free text too
     prompt = (body.prompt or "").strip() or DEFAULT_PREVIEW_PROMPT
     with brand_context(brand):
         text = await gemini_service._generate_text(

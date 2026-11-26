@@ -16,6 +16,7 @@ from app.routers.books import _get_book_for_user
 from app.schemas.job import JobAccepted
 from app.schemas.personalization import PersonalizeRequest
 from app.services.firestore_service import books_repo, jobs_repo
+from app.services.domain_guard import require_in_scope, subject
 from app.services.segments import normalize_segment, segment_key, segment_label
 from app.workers.tasks.content_tasks import task_personalize_content
 
@@ -61,6 +62,7 @@ async def personalize_book(
             detail="Ya hay una personalización en curso para este libro. Espera a que termine.",
         )
 
+    await require_in_scope(subject(book, "title", "description", "keywords"))
     job = await jobs_repo.create_job(
         JOB_TYPE,
         user.sub,

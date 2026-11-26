@@ -34,6 +34,7 @@ from app.schemas.book import (
 )
 from app.schemas.job import JobAccepted
 from app.services import review
+from app.services.domain_guard import require_in_scope, subject
 from app.services.firestore_service import books_repo, jobs_repo
 from app.workers.tasks.content_tasks import (
     task_generate_chapters,
@@ -181,6 +182,7 @@ async def generate_chapters_endpoint(
             "message": f"El libro ya tiene {originals} capítulos. Confirma que quieres reemplazarlos.",
             "chapters": originals,
         })
+    await require_in_scope(subject(book, "title", "description", "keywords"))
     job = await jobs_repo.create_job(
         job_type="generate_chapters",
         user_id=user.sub,
@@ -309,6 +311,7 @@ async def generate_all_content(
         return JobAccepted(job_id=active["id"], status=active.get("status", "pending"),
                            message="Ya hay un trabajo en curso para este libro.")
 
+    await require_in_scope(subject(book, "title", "description", "keywords"))
     job = await jobs_repo.create_job(
         job_type="generate_all_content",
         user_id=user.sub,
@@ -328,6 +331,7 @@ async def generate_single_chapter_content(
     book    = await _get_book_for_user(book_id, user.sub)
     chapter = await _get_chapter_for_user(book_id, chapter_id, user.sub)
 
+    await require_in_scope(subject(book, "title", "description", "keywords"), subject(chapter, "title", "description"))
     job = await jobs_repo.create_job(
         job_type="generate_single_chapter",
         user_id=user.sub,
@@ -359,6 +363,7 @@ async def refine_chapter_content(
     if not re.sub(r"<[^>]+>", "", existing).strip():
         raise HTTPException(status_code=400, detail="El capítulo no tiene contenido para refinar.")
 
+    await require_in_scope(subject(chapter, "title"), body.instruction)
     job = await jobs_repo.create_job(
         job_type="refine_chapter",
         user_id=user.sub,
