@@ -1,13 +1,21 @@
-"""RAG over the user's own content (books, chapters, assets, templates, publications, brand files).
+"""RAG: the chat answers from reference material the AI did not write itself.
 
-The chat assistant answers from its marketing expertise AND from what the user already has in the app: the
-fragments most relevant to the question are retrieved and handed to the model as CONTEXT.user_library, so the
-advice is about THEIR products and copy instead of generic. Retrieval never gates the answer: with no relevant
-fragment the assistant simply answers from general expertise (it must never reply "no tengo información").
+Retrieval-augmented generation: the fragments most relevant to the question are retrieved and handed to the
+model as CONTEXT.user_library, so the advice is grounded instead of generic. Retrieval never gates the answer:
+with no relevant fragment the assistant simply answers from general marketing expertise (it must never reply
+"no tengo información").
+
+What is indexed (and what is not) is the important decision:
+  * Indexed  — material with a human or curated origin: the owner's templates and the descriptions of their
+               brand files. Business sources uploaded by the user and the curated marketing knowledge base
+               are added to `load_corpus` as they are built.
+  * NOT indexed — anything the app generated with the model: books, chapters, assets, publications. Feeding the
+               model its own output back as "facts" adds no information and amplifies generic wording. Those
+               stay searchable in the library (RF-04); they are just never used as grounding.
 
 Design:
   * Corpus  — the RF-04 library builders (library_service.from_*) over the owner's documents only (the same
-              owner-filtered, capped reads the library search uses), split into overlapping word windows.
+              owner-filtered, capped reads the library search uses), split into overlapping windows.
   * Ranking — BM25 over accent-folded, lightly stemmed terms. Lexical on purpose: the corpus is tens to a few
               hundred documents per user, so there is no vector store to run, no embedding quota to spend and
               no extra network hop. `retrieve()` is the only function that would change to add embeddings.
@@ -25,13 +33,7 @@ from dataclasses import dataclass
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 from app.services import library_service as lib
-from app.services.firestore_service import (
-    assets_repo,
-    books_repo,
-    brand_assets_repo,
-    publications_repo,
-    templates_repo,
-)
+from app.services.firestore_service import brand_assets_repo, templates_repo
 
 logger = logging.getLogger(__name__)
 
@@ -105,11 +107,8 @@ def _windows(words: List[str]) -> List[str]:
 
 def _label(entry: lib.Entry) -> str:
     item = entry.item
-    kind = {"chapter": "capítulo", "asset": "contenido", "book": "libro", "template": "plantilla",
-            "publication": "publicación", "brand_asset": "archivo de marca"}.get(item.type.value, item.type.value)
-    book = (item.extra or {}).get("bookTitle")
-    suffix = f" de «{book}»" if book else ""
-    return f"{kind} «{item.title}»{suffix}"
+    kind = {"template": "plantilla", "brand_asset": "archivo de marca"}.get(item.type.value, item.type.value)
+    return f"{kind} «{item.title}»"
 
 
 def chunks_of(entry: lib.Entry) -> List[Chunk]:
@@ -127,33 +126,15 @@ async def _mine(repo: Any, user_id: str) -> List[Dict[str, Any]]:
     return await repo.list(filters=[("userId", "==", user_id)], limit=lib.SCAN_CAP)
 
 
-async def _chapter_entries(books: List[Dict[str, Any]]) -> List[lib.Entry]:
-    async def one(book: Dict[str, Any]) -> List[lib.Entry]:
-        try:
-            return [lib.from_chapter(c, book) for c in await books_repo.get_chapters(book["id"])
-                    if not c.get("sourceChapterId")]            # originals only, never translations/variants
-        except Exception as exc:  # noqa: BLE001 — one broken book must not break the retrieval
-            logger.warning("rag: could not read chapters of %s: %s", book.get("id"), exc)
-            return []
-    groups = await asyncio.gather(*(one(b) for b in books[:lib.CHAPTER_BOOKS_CAP]))
-    return [e for g in groups for e in g]
-
-
 async def load_corpus(user_id: str) -> List[Chunk]:
     now = time.monotonic()
     hit = _CORPUS_CACHE.get(user_id)
     if hit and now - hit[0] < CACHE_TTL_SECONDS:
         return hit[1]
-    books, assets, templates, publications, brand = await asyncio.gather(
-        _mine(books_repo, user_id), _mine(assets_repo, user_id), _mine(templates_repo, user_id),
-        _mine(publications_repo, user_id), _mine(brand_assets_repo, user_id))
+    templates, brand = await asyncio.gather(_mine(templates_repo, user_id), _mine(brand_assets_repo, user_id))
     entries: List[lib.Entry] = (
-        [lib.from_book(b) for b in books]
-        + [lib.from_asset(a) for a in assets]
-        + [lib.from_template(t, user_id) for t in templates]
-        + [lib.from_publication(p) for p in publications]
+        [lib.from_template(t, user_id) for t in templates]
         + [lib.from_brand_asset(b) for b in brand]
-        + await _chapter_entries(books)
     )
     corpus = [c for e in entries for c in chunks_of(e)]
     if len(_CORPUS_CACHE) >= CACHE_MAX_USERS:

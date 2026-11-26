@@ -12,7 +12,7 @@ with patch("google.cloud.firestore.AsyncClient", MagicMock()):
 from app.services import library_service as lib  # noqa: E402
 from app.services.domain_guard import ScopeVerdict  # noqa: E402
 from app.services.rag import Chunk, chunks_of, retrieve, terms_of  # noqa: E402
-from tests.conftest import FAKE_USER_SUB, fake_book, fake_chapter  # noqa: E402
+from tests.conftest import FAKE_USER_SUB  # noqa: E402
 
 
 def _corpus(*pairs):
@@ -38,14 +38,13 @@ def test_terms_fold_accents_stopwords_and_inflections():
 
 
 def test_chunks_overlap_and_carry_the_title_in_every_window():
-    book = fake_book({"title": "Guía de ventas", "description": ""})
-    ch = fake_chapter({"title": "Cierre", "content": "<p>" + " ".join(f"palabra{i}" for i in range(300)) + "</p>"})
-    chunks = chunks_of(lib.from_chapter(ch, book))
+    tpl = {"id": "t1", "userId": FAKE_USER_SUB, "name": "Guía de cierre", "type": "email",
+           "content": "<p>" + " ".join(f"palabra{i}" for i in range(300)) + "</p>"}
+    chunks = chunks_of(lib.from_template(tpl, FAKE_USER_SUB))
     assert len(chunks) >= 3
-    assert all(c.source == "capítulo «Cierre» de «Guía de ventas»" for c in chunks)
-    assert all("cierre" in c.terms or "cierre"[: rag.STEM_LEN] in c.terms for c in chunks)
-    assert chunks[1].text.startswith(chunks[0].text.split()[-1].rsplit("palabra", 1)[0] + "palabra") or \
-        set(chunks[0].text.split()[-3:]) & set(chunks[1].text.split()[:6])            # consecutive windows overlap
+    assert all(c.source == "plantilla «Guía de cierre»" for c in chunks)
+    assert all("cierre" in c.terms for c in chunks)
+    assert chunks[1].text.split()[0] in chunks[0].text.split()                         # consecutive windows overlap
     assert all(len(c.text) <= rag.CHUNK_CHARS for c in chunks)
     assert "palabra299" in chunks[-1].text and "palabra0" in chunks[0].text.split()    # nothing is cut off
 
@@ -91,54 +90,52 @@ def test_context_is_capped():
     assert sum(len(c["excerpt"]) for c in ctx) <= rag.MAX_CONTEXT_CHARS
 
 
-# ── Corpus: owner only, translations out, cached ──────────────────────────────
+# ── Corpus: owner only, human/curated material only, cached ───────────────────
 def _repo(docs):
     r = AsyncMock()
     r.list = AsyncMock(return_value=docs)
     return r
 
 
+def _patched(templates=None, brand=None):
+    return (patch.object(rag, "templates_repo", templates or _repo([])),
+            patch.object(rag, "brand_assets_repo", brand or _repo([])))
+
+
 @pytest.mark.asyncio
-async def test_corpus_reads_only_the_owners_documents_and_skips_translations():
-    book = fake_book({"title": "Guía de ventas"})
-    original = fake_chapter({"id": "c1", "title": "Original", "content": "<p>calificar leads</p>"})
-    translation = fake_chapter({"id": "c2", "title": "Translated", "content": "<p>qualify leads</p>",
-                                "sourceChapterId": "c1"})
-    books, empty = _repo([book]), _repo([])
-    with patch.object(rag, "books_repo", books), patch.object(rag, "assets_repo", empty), \
-         patch.object(rag, "templates_repo", empty), patch.object(rag, "publications_repo", empty), \
-         patch.object(rag, "brand_assets_repo", empty):
-        books.get_chapters = AsyncMock(return_value=[original, translation])
+async def test_corpus_reads_only_the_owners_templates_and_brand_files():
+    tpl = {"id": "t1", "userId": FAKE_USER_SUB, "name": "Plantilla bienvenida", "type": "email",
+           "content": "<p>Hola, gracias por suscribirte.</p>"}
+    templates, brand = _repo([tpl]), _repo([])
+    p1, p2 = _patched(templates, brand)
+    with p1, p2:
         corpus = await rag.load_corpus(FAKE_USER_SUB)
-    assert books.list.await_args.kwargs["filters"] == [("userId", "==", FAKE_USER_SUB)]
-    assert empty.list.await_args.kwargs["filters"] == [("userId", "==", FAKE_USER_SUB)]
-    sources = {c.source for c in corpus}
-    assert any("Original" in s for s in sources) and not any("Translated" in s for s in sources)
+    assert templates.list.await_args.kwargs["filters"] == [("userId", "==", FAKE_USER_SUB)]
+    assert brand.list.await_args.kwargs["filters"] == [("userId", "==", FAKE_USER_SUB)]
+    assert any(c.source == "plantilla «Plantilla bienvenida»" for c in corpus)
+
+
+@pytest.mark.asyncio
+async def test_ai_generated_content_is_never_part_of_the_corpus():
+    """Books, chapters, assets and publications are written by the model: grounding on them would be circular."""
+    p1, p2 = _patched()
+    with p1, p2:
+        await rag.load_corpus("u-gen")
+    for name in ("books_repo", "assets_repo", "publications_repo"):
+        assert not hasattr(rag, name), f"rag must not read {name}"
+    assert not hasattr(rag, "_chapter_entries")
 
 
 @pytest.mark.asyncio
 async def test_corpus_is_cached_per_user():
-    empty = _repo([])
-    with patch.object(rag, "books_repo", empty), patch.object(rag, "assets_repo", empty), \
-         patch.object(rag, "templates_repo", empty), patch.object(rag, "publications_repo", empty), \
-         patch.object(rag, "brand_assets_repo", empty):
+    templates, brand = _repo([]), _repo([])
+    p1, p2 = _patched(templates, brand)
+    with p1, p2:
         await rag.load_corpus("u1")
         await rag.load_corpus("u1")
-        assert empty.list.await_count == 5            # one pass over the five sources, not two
+        assert templates.list.await_count == 1            # second call served from the cache
         await rag.load_corpus("u2")
-        assert empty.list.await_count == 10
-
-
-@pytest.mark.asyncio
-async def test_a_broken_book_does_not_break_retrieval():
-    book = fake_book()
-    books, empty = _repo([book]), _repo([])
-    books.get_chapters = AsyncMock(side_effect=RuntimeError("firestore down"))
-    with patch.object(rag, "books_repo", books), patch.object(rag, "assets_repo", empty), \
-         patch.object(rag, "templates_repo", empty), patch.object(rag, "publications_repo", empty), \
-         patch.object(rag, "brand_assets_repo", empty):
-        corpus = await rag.load_corpus("u3")
-    assert corpus                                       # the book itself is still searchable
+        assert templates.list.await_count == 2
 
 
 # ── retrieve_for_chat: never raises, anchors follow-ups ───────────────────────
