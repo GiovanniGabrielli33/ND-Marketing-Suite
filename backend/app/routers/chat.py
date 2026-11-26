@@ -7,6 +7,7 @@ from pydantic import BaseModel, Field
 
 from app.dependencies.auth import CurrentUser, get_current_user
 from app.schemas.limits import PROMPT, SHORT
+from app.services.domain_guard import classify_scope
 from app.services.gemini_service import chat_response
 from app.services.brand_service import brand_context, load_brand
 
@@ -42,6 +43,10 @@ async def send_chat_message(
         raise HTTPException(status_code=400, detail="Message cannot be empty.")
 
     history = [{"role": m.role, "content": m.content} for m in (body.history or [])]
+    # Scope guard: anything that is not marketing is redirected before it reaches the answering model.
+    verdict = await classify_scope(body.message, history)
+    if not verdict.in_scope:
+        return ChatResponse(response=verdict.reply, session_id=body.session_id)
     # RF-MKT-07: the assistant follows the account's brand guidelines too.
     with brand_context(await load_brand(user.sub)):
         reply = await chat_response(body.message, history)

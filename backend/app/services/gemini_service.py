@@ -40,6 +40,13 @@ from openai import (
 
 from app.config import settings
 from app.services.segments import segment_brief
+from app.services.domain_guard import CHAT_SCOPE_RULES
+from app.services.quality import (
+    ANTI_GENERIC_RULES,
+    build_specificity_fix_prompt,
+    find_generic,
+    is_better_rewrite,
+)
 from app.services.text_utils import is_placeholder_title, strip_active_content, strip_code_fences
 from app.services.brand_service import (
     build_brand_instructions,
@@ -243,6 +250,19 @@ async def _generate_text(prompt: str, model_name: Optional[str] = None) -> str:
     return await _chat_completion([{"role": "user", "content": prompt}], model_name)
 
 
+async def remove_generic(text: str, model_name: Optional[str] = None) -> str:
+    """If `text` still has stock filler phrases ("en el mundo actual…"), run ONE corrective
+    rewrite. The rewrite is kept only if it removed filler without gutting the text."""
+    found = find_generic(text)
+    if not found:
+        return text
+    logger.info("Quality check: generic phrases %s found — running corrective pass.", found)
+    fixed = await _chat_completion(
+        [{"role": "user", "content": build_specificity_fix_prompt(text, found)}], model_name)
+    fixed = strip_code_fences(fixed)
+    return fixed if is_better_rewrite(text, fixed, found, find_generic(fixed)) else text
+
+
 # ─────────────────────────────────────────────────────────────────────────────
 # Chapter generation
 # ─────────────────────────────────────────────────────────────────────────────
@@ -363,9 +383,12 @@ Instructions:
 {subject_rule}
 - Do NOT include <html>, <head>, or <body> wrapper tags.
 - Do NOT include any preamble or meta-commentary — output the chapter content directly.
+
+{ANTI_GENERIC_RULES}
 """
 
-    return clean_generated_html(await _chat_completion([{"role": "user", "content": prompt}], model_name))
+    raw = await _chat_completion([{"role": "user", "content": prompt}], model_name)
+    return clean_generated_html(await remove_generic(raw, model_name))
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -487,9 +510,12 @@ Summary: {content_summary}
 Tone: {tone}
 Platform rules: Max {meta['chars']} characters. {meta['note']}
 
+{ANTI_GENERIC_RULES}
+
 Output ONLY the post text. No labels, no quotes, no commentary.
 """
-        text = await _chat_completion([{"role": "user", "content": prompt}], model_name)
+        text = await remove_generic(
+            await _chat_completion([{"role": "user", "content": prompt}], model_name), model_name)
         results.append({
             "platform":       platform,
             "content":        text,
@@ -908,7 +934,9 @@ Your role is to help marketing managers and content creators with:
 - B2B proposal best practices
 
 Be concise, actionable, and data-driven in your responses.
-When referencing specific content or proposals from the context provided, use them to give personalised advice."""
+When referencing specific content or proposals from the context provided, use them to give personalised advice.
+
+""" + CHAT_SCOPE_RULES + "\n\n" + ANTI_GENERIC_RULES
 
 
 async def chat_response(
