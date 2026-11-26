@@ -7,6 +7,7 @@ from pydantic import BaseModel, Field
 
 from app.dependencies.auth import CurrentUser, get_current_user
 from app.schemas.limits import PROMPT, SHORT
+from app.services import rag
 from app.services.domain_guard import classify_scope
 from app.services.gemini_service import chat_response
 from app.services.brand_service import brand_context, load_brand
@@ -47,8 +48,10 @@ async def send_chat_message(
     verdict = await classify_scope(body.message, history)
     if not verdict.in_scope:
         return ChatResponse(response=verdict.reply, session_id=body.session_id)
+    # RAG: fragments of the user's own library relevant to this question (never gates the answer).
+    excerpts = await rag.retrieve_for_chat(user.sub, body.message, history)
     # RF-MKT-07: the assistant follows the account's brand guidelines too.
     with brand_context(await load_brand(user.sub)):
-        reply = await chat_response(body.message, history)
+        reply = await chat_response(body.message, history, {"user_library": excerpts} if excerpts else None)
 
     return ChatResponse(response=reply, session_id=body.session_id)
