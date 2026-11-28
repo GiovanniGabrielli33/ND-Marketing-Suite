@@ -51,7 +51,7 @@ MIN_SCORE = 0.8                 # BM25 floor: below it the chunk only shares fil
 CACHE_TTL_SECONDS = 60
 CACHE_MAX_USERS = 64
 K1, B = 1.5, 0.75
-STEM_LEN = 6                       # crude prefix stemming: calificar / calificación / calificando → "califi"
+STEM_LEN = 7                       # crude prefix stemming: calificar / calificación / calificando → "calific" (7 keeps general ≠ generated)
 
 _STOPWORDS = frozenset("""
 de la el los las un una unos unas y o u e que en por para con sin sobre entre al del lo le les me te se mi mis tu
@@ -223,6 +223,10 @@ _BRIDGE_SRC: Dict[str, str] = {
     "entregabilidad": "deliverability delivered spam", "carrusel": "carousel", "tamano": "size dimensions pixels",
     "caracter": "characters character limit", "dimension": "dimensions pixels", "formato": "format aspect ratio",
     "limite": "limit maximum", "linkedin": "linkedin ads", "dominio": "domain",
+    # video and image platforms (YouTube, TikTok, Pinterest, Instagram)
+    "miniatura": "thumbnail thumbnails", "youtube": "youtube video", "tiktok": "tiktok video ads", "pinterest": "pinterest pin",
+    "reel": "reels video vertical", "reels": "reels video vertical", "instagram": "instagram feed reels", "duracion": "duration length video",
+    "resolucion": "resolution pixels", "hashtag": "hashtags", "pin": "pin pins",
 }
 _BRIDGE: Dict[str, str] = {_stem(lib.normalize(es)): en for es, en in _BRIDGE_SRC.items()}
 
