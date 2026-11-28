@@ -106,6 +106,9 @@ def test_context_respects_the_budget():
     ("contenido útil y confiable para las personas, no solo para el buscador", "creating-helpful-content"),
     ("cómo pido consentimiento a mis suscriptores en Europa con el RGPD", "eur-lex.europa.eu"),
     ("el cliente puede retirar su consentimiento cuando quiera", "eur-lex.europa.eu"),
+    ("cómo autentico mi dominio para que mis emails no caigan en spam", "support.google.com/mail"),
+    ("cuántos caracteres puede tener el texto de un anuncio en X con enlace", "help.x.com"),
+    ("qué tamaño de imagen y límite de caracteres tiene un anuncio de LinkedIn", "linkedin.com/help"),
 ])
 def test_spanish_question_reaches_the_official_source(question, expected_url):
     urls = [c["url"] for c in rag._kb_search(question)]

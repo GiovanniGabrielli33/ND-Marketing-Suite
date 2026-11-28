@@ -218,6 +218,11 @@ _BRIDGE_SRC: Dict[str, str] = {
     "rgpd": "gdpr general data protection regulation", "gdpr": "gdpr general data protection regulation",
     "europa": "european union eu gdpr", "europeo": "european union eu gdpr", "retirar": "withdraw withdrawal consent",
     "revocar": "withdraw withdrawal consent", "derecho": "right", "personales": "personal data privacy",
+    # platform specs and email deliverability (Gmail, LinkedIn, X)
+    "autenticacion": "authentication spf dkim dmarc", "autenticar": "authentication spf dkim dmarc",
+    "entregabilidad": "deliverability delivered spam", "carrusel": "carousel", "tamano": "size dimensions pixels",
+    "caracter": "characters character limit", "dimension": "dimensions pixels", "formato": "format aspect ratio",
+    "limite": "limit maximum", "linkedin": "linkedin ads", "dominio": "domain",
 }
 _BRIDGE: Dict[str, str] = {_stem(lib.normalize(es)): en for es, en in _BRIDGE_SRC.items()}
 
