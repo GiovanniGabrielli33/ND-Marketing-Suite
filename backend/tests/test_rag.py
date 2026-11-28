@@ -32,7 +32,7 @@ CORPUS = _corpus(
 # ── Text ──────────────────────────────────────────────────────────────────────
 def test_terms_fold_accents_stopwords_and_inflections():
     assert terms_of("¿Cómo CALIFICAR a los Leads?") == terms_of("calificar leads")
-    assert terms_of("calificación") == terms_of("calificando") == ["califi"]
+    assert terms_of("calificación") == terms_of("calificando") == ["calific"]
     assert terms_of("el la de para") == [] and terms_of(None) == []
 
 

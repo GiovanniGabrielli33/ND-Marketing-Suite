@@ -109,6 +109,10 @@ def test_context_respects_the_budget():
     ("cómo autentico mi dominio para que mis emails no caigan en spam", "support.google.com/mail"),
     ("cuántos caracteres puede tener el texto de un anuncio en X con enlace", "help.x.com"),
     ("qué tamaño de imagen y límite de caracteres tiene un anuncio de LinkedIn", "linkedin.com/help"),
+    ("qué resolución y tamaño debe tener la miniatura de un video de YouTube", "support.google.com/youtube"),
+    ("cuánto puede durar un video para un anuncio en TikTok y cuánto pesa", "ads.tiktok.com"),
+    ("cuántos caracteres puede tener el título de un pin de Pinterest", "help.pinterest.com"),
+    ("qué resolución y formato debe tener un reel de Instagram para anuncios", "facebook.com/business/ads-guide"),
 ])
 def test_spanish_question_reaches_the_official_source(question, expected_url):
     urls = [c["url"] for c in rag._kb_search(question)]
