@@ -107,6 +107,17 @@ class Settings(BaseSettings):
     gemini_timeout_seconds: float = 240.0
     gemini_retries: int = 2
 
+    # ── Embeddings for the knowledge base (semantic side of app/services/rag.py) ──────────────────────────
+    # The question is embedded with Gemini (native REST API, same GEMINI_API_KEY) and compared against the
+    # vectors precomputed by scripts/build_kb_embeddings.py. Anything missing (no key, no index, timeout, API
+    # error) falls back to the lexical retrieval, so the chat never depends on this. EMBEDDINGS_ENABLED=false
+    # turns it off.
+    embeddings_enabled: bool = True
+    embedding_model: str = "gemini-embedding-001"
+    embedding_dimensions: int = 768
+    embedding_base_url: str = "https://generativelanguage.googleapis.com/v1beta"
+    embedding_timeout_seconds: float = 4.0
+
     # ── NVIDIA NIM (Nemotron) — fallback LLM provider ───────────────────────────
     nvidia_api_key: str = ""
     nvidia_base_url: str = "https://integrate.api.nvidia.com/v1"
