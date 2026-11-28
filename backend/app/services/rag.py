@@ -300,7 +300,7 @@ def retrieve(corpus: Sequence[Chunk], query: str, top_k: int = TOP_K) -> List[Ch
 
 
 def retrieve_hybrid(corpus: Sequence[Chunk], query: str, sem_scores: Sequence[Optional[float]],
-                    top_k: int = KB_TOP_K, min_similarity: float = 0.65) -> List[Chunk]:
+                    top_k: int = KB_TOP_K, min_similarity: float = 0.58) -> List[Chunk]:
     """Lexical (BM25) and semantic (embedding cosine) rankings merged by reciprocal rank fusion.
 
     `sem_scores[i]` is the cosine of the question with chunk i (None when the chunk has no vector yet). A chunk
