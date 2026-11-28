@@ -122,31 +122,30 @@ async def test_retrieve_knowledge_never_raises():
 
 
 # ── POST /chat ────────────────────────────────────────────────────────────────
-async def _post(client, answer, kb, lib):
+async def _post(client, answer, kb):
     with patch("app.routers.chat.classify_scope", AsyncMock(return_value=ScopeVerdict(True))), \
          patch("app.routers.chat.chat_response", answer), \
          patch("app.routers.chat.load_brand", AsyncMock(return_value=None)), \
-         patch.object(rag, "retrieve_knowledge", AsyncMock(return_value=kb)), \
-         patch.object(rag, "retrieve_for_chat", AsyncMock(return_value=lib)):
+         patch.object(rag, "retrieve_knowledge", AsyncMock(return_value=kb)):
         res = await client.post("/api/v1/chat", json={"session_id": "s", "message": "cómo segmento mi mercado"})
     assert res.status_code == 200
     return answer.await_args.args[2]
 
 
 @pytest.mark.asyncio
-async def test_chat_sends_both_contexts_when_both_match(client):
+async def test_chat_sends_the_knowledge_excerpts_to_the_model(client):
     kb = [{"source": "OpenStax — Ch. 5", "excerpt": "segmentation...", "url": "https://openstax.org", "license": "CC"}]
-    lib = [{"source": "plantilla «X»", "excerpt": "..."}]
-    ctx = await _post(client, AsyncMock(return_value="ok"), kb, lib)
-    assert ctx == {"knowledge_base": kb, "user_library": lib}
+    assert await _post(client, AsyncMock(return_value="ok"), kb) == {"knowledge_base": kb}
 
 
 @pytest.mark.asyncio
-async def test_chat_sends_only_the_context_that_matched(client):
-    kb = [{"source": "OpenStax — Ch. 5", "excerpt": "segmentation...", "url": "https://openstax.org", "license": "CC"}]
-    assert await _post(client, AsyncMock(return_value="ok"), kb, []) == {"knowledge_base": kb}
+async def test_chat_without_a_match_still_answers_from_the_model(client):
+    answer = AsyncMock(return_value="respuesta")
+    assert await _post(client, answer, []) is None
+    answer.assert_awaited_once()                                   # the model is still called: no refusal, no empty reply
 
 
-@pytest.mark.asyncio
-async def test_chat_without_any_context_still_answers_plainly(client):
-    assert await _post(client, AsyncMock(return_value="ok"), [], []) is None
+def test_scope_rules_tell_the_model_to_answer_fully_when_the_sources_do_not_cover_it():
+    from app.services.domain_guard import CHAT_SCOPE_RULES
+    assert "own marketing" in CHAT_SCOPE_RULES and "never say the sources lack the topic" in CHAT_SCOPE_RULES
+    assert "user_library" not in CHAT_SCOPE_RULES
