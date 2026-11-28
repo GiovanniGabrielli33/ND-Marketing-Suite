@@ -203,6 +203,21 @@ _BRIDGE_SRC: Dict[str, str] = {
     "necesidad": "needs wants", "presupuesto": "budget", "campana": "campaign", "audiencia": "audience",
     "engano": "deceptive misleading", "mensaje": "message", "canal": "channel", "distribucion": "distribution",
     "ciclo": "life cycle", "tendencia": "trend trends", "muestra": "sample sampling", "demografico": "demographic",
+    # SEO and content quality (Google Search Central)
+    "seo": "seo search engine optimization", "buscador": "search engine google", "google": "google search",
+    "busqueda": "search", "titulo": "title", "descripcion": "description snippet meta", "enlace": "link links",
+    "imagen": "image images alt", "clave": "keywords keyword", "indexar": "index indexing crawl", "rastreo": "crawl crawler",
+    "duplicado": "duplicate canonical", "autor": "author byline", "calidad": "quality helpful", "util": "helpful useful",
+    "inteligencia": "artificial intelligence generative ai", "generado": "generated generative ai", "alucinacion": "hallucinations",
+    # email, consent and advertising law (FTC, GDPR)
+    "consentimiento": "consent", "privacidad": "privacy personal data", "baja": "opt out unsubscribe",
+    "suscriptor": "subscriber subscribers subscription", "suscripcion": "subscription subscribers", "spam": "spam commercial email",
+    "boletin": "newsletter email", "newsletter": "newsletter email", "patrocinado": "sponsored ad disclosure",
+    "patrocinio": "sponsored disclosure", "divulgacion": "disclosure disclose", "recomendacion": "endorsement endorse",
+    "ley": "law legal", "legal": "legal law", "cumplimiento": "compliance", "opt": "opt out",
+    "rgpd": "gdpr general data protection regulation", "gdpr": "gdpr general data protection regulation",
+    "europa": "european union eu gdpr", "europeo": "european union eu gdpr", "retirar": "withdraw withdrawal consent",
+    "revocar": "withdraw withdrawal consent", "derecho": "right", "personales": "personal data privacy",
 }
 _BRIDGE: Dict[str, str] = {_stem(lib.normalize(es)): en for es, en in _BRIDGE_SRC.items()}
 
