@@ -113,6 +113,10 @@ def test_context_respects_the_budget():
     ("cuánto puede durar un video para un anuncio en TikTok y cuánto pesa", "ads.tiktok.com"),
     ("cuántos caracteres puede tener el título de un pin de Pinterest", "help.pinterest.com"),
     ("qué resolución y formato debe tener un reel de Instagram para anuncios", "facebook.com/business/ads-guide"),
+    ("cómo hago el texto alternativo de una imagen y qué contraste mínimo necesita el texto", "w3.org/TR/WCAG22"),
+    ("cómo redactar para la web porque los usuarios no leen sino que escanean", "nngroup.com"),
+    ("qué es la tasa de interacción y la tasa de rebote en Google Analytics", "support.google.com/analytics"),
+    ("qué principios debe cumplir la publicidad responsable según la cámara de comercio internacional", "iccwbo.org"),
 ])
 def test_spanish_question_reaches_the_official_source(question, expected_url):
     urls = [c["url"] for c in rag._kb_search(question)]

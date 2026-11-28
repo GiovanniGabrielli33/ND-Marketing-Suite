@@ -227,6 +227,19 @@ _BRIDGE_SRC: Dict[str, str] = {
     "miniatura": "thumbnail thumbnails", "youtube": "youtube video", "tiktok": "tiktok video ads", "pinterest": "pinterest pin",
     "reel": "reels video vertical", "reels": "reels video vertical", "instagram": "instagram feed reels", "duracion": "duration length video",
     "resolucion": "resolution pixels", "hashtag": "hashtags", "pin": "pin pins",
+    # accessibility, web writing, analytics, responsible advertising (WCAG, NN/g, GA4, ICC)
+    "accesibilidad": "accessibility accessible wcag", "accesible": "accessibility accessible wcag",
+    "contraste": "contrast ratio", "alternativo": "alternative text alt", "discapacidad": "disability accessible",
+    "wcag": "wcag accessibility", "pantalla": "screen reader", "escaneable": "scannable scan", "redaccion": "writing web writing",
+    "redactar": "writing web writing", "conciso": "concise", "lectura": "reading users read",
+    "analitica": "analytics google analytics", "analytics": "analytics google analytics", "rebote": "bounce rate engagement",
+    "interaccion": "engagement engaged", "sesion": "session sessions engaged", "conversion": "key event conversion",
+    "tasa": "rate", "ga4": "ga4 google analytics", "icc": "icc code advertising marketing communications",
+    "responsable": "responsible", "honesto": "honest truthful", "veraz": "truthful honest", "autorregulacion": "self-regulation code",
+    "nino": "children teens", "adolescente": "teens children", "decente": "decent", "denigrar": "denigrate competitors",
+    "camara": "chamber international chamber of commerce icc", "comercio": "commerce chamber of commerce", "internacional": "international",
+    "principio": "principles code", "principios": "principles code",
+    "testimonio": "testimonials endorsements", "ambiental": "environmental claims", "afirmacion": "claims substantiate",
 }
 _BRIDGE: Dict[str, str] = {_stem(lib.normalize(es)): en for es, en in _BRIDGE_SRC.items()}
 
