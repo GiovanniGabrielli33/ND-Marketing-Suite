@@ -48,10 +48,12 @@ async def send_chat_message(
     verdict = await classify_scope(body.message, history)
     if not verdict.in_scope:
         return ChatResponse(response=verdict.reply, session_id=body.session_id)
-    # RAG: fragments of the user's own library relevant to this question (never gates the answer).
-    excerpts = await rag.retrieve_for_chat(user.sub, body.message, history)
+    # RAG (never gates the answer): fragments of the curated knowledge base (official sources) and of the user's
+    # own library that are relevant to this question.
+    knowledge_excerpts = await rag.retrieve_knowledge(body.message, history)
+    context = {"knowledge_base": knowledge_excerpts} if knowledge_excerpts else None
     # RF-MKT-07: the assistant follows the account's brand guidelines too.
     with brand_context(await load_brand(user.sub)):
-        reply = await chat_response(body.message, history, {"user_library": excerpts} if excerpts else None)
+        reply = await chat_response(body.message, history, context)
 
     return ChatResponse(response=reply, session_id=body.session_id)

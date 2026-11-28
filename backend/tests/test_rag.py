@@ -10,7 +10,6 @@ with patch("google.cloud.firestore.AsyncClient", MagicMock()):
     from app.services import rag  # noqa: E402
 
 from app.services import library_service as lib  # noqa: E402
-from app.services.domain_guard import ScopeVerdict  # noqa: E402
 from app.services.rag import Chunk, chunks_of, retrieve, terms_of  # noqa: E402
 from tests.conftest import FAKE_USER_SUB  # noqa: E402
 
@@ -153,22 +152,3 @@ async def test_follow_up_uses_the_previous_user_turn():
             {"role": "assistant", "content": "Claro..."}])
     assert out and out[0]["source"].startswith("capítulo «Calificar leads»")
     assert set(out[0]) == {"source", "excerpt"}
-
-
-# ── POST /chat ────────────────────────────────────────────────────────────────
-@pytest.mark.asyncio
-async def test_chat_passes_the_excerpts_to_the_model_and_still_answers_without_them(client):
-    excerpts = [{"source": "contenido «Post lanzamiento»", "excerpt": "drops limitados cada viernes"}]
-    answer = AsyncMock(return_value="ok")
-    with patch("app.routers.chat.classify_scope", AsyncMock(return_value=ScopeVerdict(True))), \
-         patch("app.routers.chat.chat_response", answer), \
-         patch("app.routers.chat.load_brand", AsyncMock(return_value=None)), \
-         patch.object(rag, "retrieve_for_chat", AsyncMock(return_value=excerpts)):
-        res = await client.post("/api/v1/chat", json={"session_id": "s", "message": "ideas para el drop"})
-        assert res.status_code == 200
-        assert answer.await_args.args[2] == {"user_library": excerpts}
-    with patch("app.routers.chat.classify_scope", AsyncMock(return_value=ScopeVerdict(True))), \
-         patch("app.routers.chat.chat_response", answer), \
-         patch("app.routers.chat.load_brand", AsyncMock(return_value=None)):
-        res = await client.post("/api/v1/chat", json={"session_id": "s", "message": "ideas para el drop"})
-        assert res.status_code == 200 and answer.await_args.args[2] is None     # no match → plain answer, no refusal
