@@ -163,12 +163,14 @@ async def test_chat_passes_the_excerpts_to_the_model_and_still_answers_without_t
     with patch("app.routers.chat.classify_scope", AsyncMock(return_value=ScopeVerdict(True))), \
          patch("app.routers.chat.chat_response", answer), \
          patch("app.routers.chat.load_brand", AsyncMock(return_value=None)), \
+         patch.object(rag, "retrieve_knowledge", AsyncMock(return_value=[])), \
          patch.object(rag, "retrieve_for_chat", AsyncMock(return_value=excerpts)):
         res = await client.post("/api/v1/chat", json={"session_id": "s", "message": "ideas para el drop"})
         assert res.status_code == 200
         assert answer.await_args.args[2] == {"user_library": excerpts}
     with patch("app.routers.chat.classify_scope", AsyncMock(return_value=ScopeVerdict(True))), \
          patch("app.routers.chat.chat_response", answer), \
-         patch("app.routers.chat.load_brand", AsyncMock(return_value=None)):
+         patch("app.routers.chat.load_brand", AsyncMock(return_value=None)), \
+         patch.object(rag, "retrieve_knowledge", AsyncMock(return_value=[])):
         res = await client.post("/api/v1/chat", json={"session_id": "s", "message": "ideas para el drop"})
         assert res.status_code == 200 and answer.await_args.args[2] is None     # no match → plain answer, no refusal

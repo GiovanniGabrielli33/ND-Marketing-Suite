@@ -143,13 +143,14 @@ def _scope_guard_off(monkeypatch):
 
 
 # Retrieval over the user's library reads Firestore; chat tests never need it. The tests of the retriever
-# itself (test_rag.py) keep the real function.
+# itself (test_rag*.py) keep the real function.
 @pytest.fixture(autouse=True)
 def _rag_off(request, monkeypatch):
     with patch("google.cloud.firestore.AsyncClient", MagicMock()):      # same patch as the `app` fixture
         from app.services import rag
     rag._CORPUS_CACHE.clear()
-    if not request.module.__name__.endswith("test_rag"):
+    if not request.module.__name__.rpartition(".")[2].startswith("test_rag"):
         monkeypatch.setattr(rag, "retrieve_for_chat", AsyncMock(return_value=[]))
+        monkeypatch.setattr(rag, "retrieve_knowledge", AsyncMock(return_value=[]))
     yield
     rag._CORPUS_CACHE.clear()

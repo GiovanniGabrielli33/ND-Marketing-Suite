@@ -6,9 +6,10 @@ with no relevant fragment the assistant simply answers from general marketing ex
 "no tengo información").
 
 What is indexed (and what is not) is the important decision:
-  * Indexed  — material with a human or curated origin: the owner's templates and the descriptions of their
-               brand files. Business sources uploaded by the user and the curated marketing knowledge base
-               are added to `load_corpus` as they are built.
+  * Indexed  — material with a human or curated origin, in two separate corpora:
+               - the owner's templates and the descriptions of their brand files (`load_corpus`, per account);
+               - the curated marketing knowledge base built from official sources (`load_kb_corpus`, shared,
+                 read-only, see services/knowledge.py). Business sources uploaded by the user would be a third.
   * NOT indexed — anything the app generated with the model: books, chapters, assets, publications. Feeding the
                model its own output back as "facts" adds no information and amplifies generic wording. Those
                stay searchable in the library (RF-04); they are just never used as grounding.
@@ -30,8 +31,10 @@ import re
 import time
 from collections import Counter
 from dataclasses import dataclass
+from functools import lru_cache
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
+from app.services import knowledge
 from app.services import library_service as lib
 from app.services.firestore_service import brand_assets_repo, templates_repo
 
@@ -42,7 +45,9 @@ CHUNK_OVERLAP_CHARS = 120          # tail of a window repeated at the head of th
 TOP_K = 4
 MAX_PER_SOURCE = 2                 # one long chapter must not fill the whole context
 MAX_CONTEXT_CHARS = 3600
-MIN_SCORE = 0.8                    # BM25 floor: below it the chunk only shares filler words
+KB_TOP_K = 3                       # the knowledge base gets its own slice of the prompt, next to the user's library
+KB_MAX_CONTEXT_CHARS = 2400
+MIN_SCORE = 0.8                 # BM25 floor: below it the chunk only shares filler words
 CACHE_TTL_SECONDS = 60
 CACHE_MAX_USERS = 64
 K1, B = 1.5, 0.75
@@ -63,6 +68,8 @@ class Chunk:
     source: str                    # human label, e.g. «Guía de ventas» (capítulo de «Libro»)
     text: str                      # what the model will read
     terms: Tuple[str, ...]         # stemmed terms of title + description + text (for BM25)
+    url: str = ""                  # only knowledge-base chunks: canonical page of the source
+    license: str = ""              # only knowledge-base chunks: license the material is used under
 
 
 # ── Text ─────────────────────────────────────────────────────────────────────
@@ -143,6 +150,69 @@ async def load_corpus(user_id: str) -> List[Chunk]:
     return corpus
 
 
+# ── Knowledge base (shared, static) ──────────────────────────────────────────
+_HEADING_RE = re.compile(r"^(#{1,6})\s+(.*\S)\s*$")
+
+
+def kb_chunks_of(doc: knowledge.Doc) -> List[Chunk]:
+    """Chunks of one knowledge document. Windows never cross a heading, and every chunk is prefixed with its
+    section («Section › Subsection»), so a fragment keeps its subject and the heading words are searchable."""
+    sections: List[Tuple[str, List[str]]] = []
+    path: Dict[int, str] = {}
+    for line in doc.text.replace("**", "").splitlines():
+        h = _HEADING_RE.match(line)
+        if h:
+            level = len(h.group(1))
+            path = {lv: t for lv, t in path.items() if lv < level}
+            path[level] = h.group(2)
+            sections.append((" › ".join(path[lv] for lv in sorted(path) if lv >= 2), []))
+        elif line.strip():
+            if not sections:
+                sections.append(("", []))
+            sections[-1][1].extend(line.split())
+    label = f"{doc.source} — {doc.title}"
+    out: List[Chunk] = []
+    for heading, words in sections:
+        for w in _windows(words):
+            text = f"[{heading}] {w}" if heading else w
+            out.append(Chunk(label, text, tuple(terms_of(f"{doc.title} {heading} {w}")), doc.url, doc.license))
+    return out
+
+
+@lru_cache(maxsize=1)
+def load_kb_corpus() -> Tuple[Chunk, ...]:
+    """All chunks of the knowledge base. Static content, so it is built once per process."""
+    return tuple(c for d in knowledge.load_documents() for c in kb_chunks_of(d))
+
+
+# The knowledge base is mostly written in English while questions arrive in Spanish. Until the retrieval moves to
+# multilingual embeddings, the Spanish marketing vocabulary below is expanded with its English equivalents.
+_BRIDGE_SRC: Dict[str, str] = {
+    "publicidad": "advertising advertisement", "anuncio": "advertising advertisement ad", "precio": "price pricing",
+    "mercado": "market", "objetivo": "target", "segmentacion": "segmentation segment", "segmentar": "segmentation segment",
+    "segmento": "segmentation segment", "posicionamiento": "positioning", "posicionar": "positioning",
+    "marca": "brand branding", "cliente": "customer", "consumidor": "consumer customer", "investigacion": "research",
+    "encuesta": "survey", "competencia": "competitor competition", "competidor": "competitor competition",
+    "estrategia": "strategy strategic", "comunicacion": "communication communications", "promocion": "promotion promotional",
+    "venta": "sales selling", "redes": "social media network", "correo": "email direct", "contenido": "content",
+    "influencer": "influencer", "influenciador": "influencer", "etica": "ethics ethical", "etico": "ethics ethical",
+    "sostenible": "sustainable sustainability", "sostenibilidad": "sustainable sustainability", "diversidad": "diverse diversity",
+    "inclusion": "inclusive diversity", "metrica": "metrics measure", "lealtad": "loyalty", "fidelizacion": "loyalty retention",
+    "valor": "value", "producto": "product", "servicio": "service", "movil": "mobile", "relaciones": "public relations",
+    "descuento": "discount sales promotion", "comportamiento": "behavior", "compra": "purchase buying",
+    "necesidad": "needs wants", "presupuesto": "budget", "campana": "campaign", "audiencia": "audience",
+    "engano": "deceptive misleading", "mensaje": "message", "canal": "channel", "distribucion": "distribution",
+    "ciclo": "life cycle", "tendencia": "trend trends", "muestra": "sample sampling", "demografico": "demographic",
+}
+_BRIDGE: Dict[str, str] = {_stem(lib.normalize(es)): en for es, en in _BRIDGE_SRC.items()}
+
+
+def kb_query(query: str) -> str:
+    """The question plus English equivalents of its Spanish marketing terms (see _BRIDGE)."""
+    extra = [_BRIDGE[s] for s in dict.fromkeys(_stem(t) for t in _TOKEN_RE.findall(lib.normalize(query))) if s in _BRIDGE]
+    return f"{query} {' '.join(extra)}" if extra else query
+
+
 # ── Ranking ──────────────────────────────────────────────────────────────────
 def retrieve(corpus: Sequence[Chunk], query: str, top_k: int = TOP_K) -> List[Chunk]:
     """Most relevant chunks for `query` (BM25). Empty when nothing is really about the question."""
@@ -179,14 +249,18 @@ def retrieve(corpus: Sequence[Chunk], query: str, top_k: int = TOP_K) -> List[Ch
     return picked
 
 
-def _as_context(chunks: Sequence[Chunk]) -> List[Dict[str, str]]:
+def _as_context(chunks: Sequence[Chunk], budget: int = MAX_CONTEXT_CHARS) -> List[Dict[str, str]]:
     out: List[Dict[str, str]] = []
     used = 0
     for c in chunks:
-        if used + len(c.text) > MAX_CONTEXT_CHARS:
+        if used + len(c.text) > budget:
             break
         used += len(c.text)
-        out.append({"source": c.source, "excerpt": c.text})
+        item = {"source": c.source, "excerpt": c.text}
+        if c.url:
+            item["url"] = c.url
+            item["license"] = c.license
+        out.append(item)
     return out
 
 
@@ -200,4 +274,19 @@ async def retrieve_for_chat(user_id: str, message: str, history: Sequence[Dict[s
         return _as_context(retrieve(corpus, f"{previous} {message}"))
     except Exception:  # noqa: BLE001
         logger.warning("rag: retrieval failed, answering without library context.", exc_info=True)
+        return []
+
+
+def _kb_search(query: str) -> List[Dict[str, str]]:
+    return _as_context(retrieve(load_kb_corpus(), kb_query(query), KB_TOP_K), KB_MAX_CONTEXT_CHARS)
+
+
+async def retrieve_knowledge(message: str, history: Sequence[Dict[str, str]]) -> List[Dict[str, str]]:
+    """Excerpts of the curated knowledge base for this question, as [{"source", "excerpt", "url", "license"}].
+    Never raises: the assistant keeps answering from general expertise when nothing matches or the base fails."""
+    try:
+        previous = next((m["content"] for m in reversed(history or []) if m.get("role") == "user"), "")
+        return await asyncio.to_thread(_kb_search, f"{previous} {message}")
+    except Exception:  # noqa: BLE001
+        logger.warning("rag: knowledge base retrieval failed, answering without it.", exc_info=True)
         return []
