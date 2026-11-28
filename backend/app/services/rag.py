@@ -34,7 +34,7 @@ from dataclasses import dataclass
 from functools import lru_cache
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
-from app.services import knowledge
+from app.services import embeddings, knowledge
 from app.services import library_service as lib
 from app.services.firestore_service import brand_assets_repo, templates_repo
 
@@ -47,6 +47,8 @@ MAX_PER_SOURCE = 2                 # one long chapter must not fill the whole co
 MAX_CONTEXT_CHARS = 3600
 KB_TOP_K = 3                       # the knowledge base gets its own slice of the prompt, next to the user's library
 KB_MAX_CONTEXT_CHARS = 2400
+SEM_CANDIDATES = 20                # semantic candidates that enter the fusion
+RRF_K = 60                         # reciprocal-rank-fusion constant (standard value)
 MIN_SCORE = 0.8                 # BM25 floor: below it the chunk only shares filler words
 CACHE_TTL_SECONDS = 60
 CACHE_MAX_USERS = 64
@@ -251,8 +253,8 @@ def kb_query(query: str) -> str:
 
 
 # ── Ranking ──────────────────────────────────────────────────────────────────
-def retrieve(corpus: Sequence[Chunk], query: str, top_k: int = TOP_K) -> List[Chunk]:
-    """Most relevant chunks for `query` (BM25). Empty when nothing is really about the question."""
+def _bm25_rank(corpus: Sequence[Chunk], query: str) -> List[Tuple[float, int]]:
+    """(score, corpus index) of every chunk that is really about `query` (BM25), best first."""
     q_terms = list(dict.fromkeys(terms_of(query)))
     if not corpus or not q_terms:
         return []
@@ -264,19 +266,25 @@ def retrieve(corpus: Sequence[Chunk], query: str, top_k: int = TOP_K) -> List[Ch
     avg_len = sum(len(c.terms) for c in corpus) / n or 1.0
     idf = {t: math.log(1 + (n - df[t] + 0.5) / (df[t] + 0.5)) for t in in_corpus}
     need = 2 if len(q_terms) >= 3 else 1           # one shared word is not enough for a question with several
-    ranked: List[Tuple[float, Chunk]] = []
-    for c in corpus:
+    ranked: List[Tuple[float, int]] = []
+    for i, c in enumerate(corpus):
         tf = Counter(c.terms)
         matched = [t for t in in_corpus if tf[t]]
         if len(matched) < need:
             continue
         s = sum(idf[t] * tf[t] * (K1 + 1) / (tf[t] + K1 * (1 - B + B * len(c.terms) / avg_len)) for t in matched)
         if s >= MIN_SCORE:
-            ranked.append((s, c))
+            ranked.append((s, i))
     ranked.sort(key=lambda r: r[0], reverse=True)
+    return ranked
+
+
+def _pick(corpus: Sequence[Chunk], order: Sequence[int], top_k: int) -> List[Chunk]:
+    """The first `top_k` chunks of `order`, at most MAX_PER_SOURCE from each source."""
     picked: List[Chunk] = []
     per_source: Counter = Counter()
-    for _, c in ranked:
+    for i in order:
+        c = corpus[i]
         if per_source[c.source] >= MAX_PER_SOURCE:
             continue
         per_source[c.source] += 1
@@ -284,6 +292,29 @@ def retrieve(corpus: Sequence[Chunk], query: str, top_k: int = TOP_K) -> List[Ch
         if len(picked) == top_k:
             break
     return picked
+
+
+def retrieve(corpus: Sequence[Chunk], query: str, top_k: int = TOP_K) -> List[Chunk]:
+    """Most relevant chunks for `query` (BM25). Empty when nothing is really about the question."""
+    return _pick(corpus, [i for _, i in _bm25_rank(corpus, query)], top_k)
+
+
+def retrieve_hybrid(corpus: Sequence[Chunk], query: str, sem_scores: Sequence[Optional[float]],
+                    top_k: int = KB_TOP_K, min_similarity: float = 0.65) -> List[Chunk]:
+    """Lexical (BM25) and semantic (embedding cosine) rankings merged by reciprocal rank fusion.
+
+    `sem_scores[i]` is the cosine of the question with chunk i (None when the chunk has no vector yet). A chunk
+    enters through either door: the words (exact terms, names, numbers) or the meaning (any language), and one
+    that both agree on rises. Semantic candidates must reach `min_similarity`, so an off-topic question still
+    retrieves nothing."""
+    lexical = [i for _, i in _bm25_rank(corpus, query)]
+    scored = [(v, i) for i, v in enumerate(sem_scores) if v is not None and v >= min_similarity]
+    semantic = [i for _, i in sorted(scored, reverse=True)[:SEM_CANDIDATES]]
+    fused: Dict[int, float] = {}
+    for ranking in (lexical, semantic):
+        for rank, i in enumerate(ranking):
+            fused[i] = fused.get(i, 0.0) + 1.0 / (RRF_K + rank)
+    return _pick(corpus, sorted(fused, key=lambda i: fused[i], reverse=True), top_k)
 
 
 def _as_context(chunks: Sequence[Chunk], budget: int = MAX_CONTEXT_CHARS) -> List[Dict[str, str]]:
@@ -314,8 +345,29 @@ async def retrieve_for_chat(user_id: str, message: str, history: Sequence[Dict[s
         return []
 
 
-def _kb_search(query: str) -> List[Dict[str, str]]:
-    return _as_context(retrieve(load_kb_corpus(), kb_query(query), KB_TOP_K), KB_MAX_CONTEXT_CHARS)
+@lru_cache(maxsize=1)
+def _kb_keys() -> Tuple[str, ...]:
+    return tuple(embeddings.chunk_key(c.text) for c in load_kb_corpus())
+
+
+@lru_cache(maxsize=1)
+def _semantic_index() -> Optional[embeddings.Index]:
+    """The committed embedding index, or None (then retrieval is lexical only)."""
+    return embeddings.load_index()
+
+
+def _kb_search(query: str, query_vec: Optional[Sequence[float]] = None) -> List[Dict[str, str]]:
+    corpus = load_kb_corpus()
+    index = _semantic_index() if query_vec is not None else None
+    if index is not None and query_vec is not None:
+        try:
+            scores = index.scores(_kb_keys(), query_vec)
+            chunks = retrieve_hybrid(corpus, kb_query(query), scores, KB_TOP_K,
+                                     embeddings.get_settings().embedding_min_similarity)
+            return _as_context(chunks, KB_MAX_CONTEXT_CHARS)
+        except Exception:  # noqa: BLE001 - e.g. a vector of the wrong size: the lexical result is still good
+            logger.warning("rag: semantic ranking failed, using lexical retrieval only.", exc_info=True)
+    return _as_context(retrieve(corpus, kb_query(query), KB_TOP_K), KB_MAX_CONTEXT_CHARS)
 
 
 async def retrieve_knowledge(message: str, history: Sequence[Dict[str, str]]) -> List[Dict[str, str]]:
@@ -323,7 +375,9 @@ async def retrieve_knowledge(message: str, history: Sequence[Dict[str, str]]) ->
     Never raises: the assistant keeps answering from general expertise when nothing matches or the base fails."""
     try:
         previous = next((m["content"] for m in reversed(history or []) if m.get("role") == "user"), "")
-        return await asyncio.to_thread(_kb_search, f"{previous} {message}")
+        question = f"{previous} {message}"
+        query_vec = await embeddings.embed_query(question)       # None -> lexical retrieval only
+        return await asyncio.to_thread(_kb_search, question, query_vec)
     except Exception:  # noqa: BLE001
         logger.warning("rag: knowledge base retrieval failed, answering without it.", exc_info=True)
         return []
