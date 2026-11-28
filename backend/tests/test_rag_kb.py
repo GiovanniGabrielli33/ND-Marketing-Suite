@@ -98,6 +98,20 @@ def test_context_respects_the_budget():
     assert sum(len(c["excerpt"]) for c in out) <= rag.KB_MAX_CONTEXT_CHARS
 
 
+@pytest.mark.parametrize("question,expected_url", [
+    ("cómo escribo un buen título y meta descripción para mi página", "seo-starter-guide"),
+    ("qué debe tener un email de marketing para cumplir la ley", "can-spam-act-compliance-guide-business"),
+    ("tengo que avisar que un post de influencer es publicidad pagada", "disclosures-101-social-media-influencers"),
+    ("puedo usar contenido generado con inteligencia artificial en mi blog", "using-gen-ai-content"),
+    ("contenido útil y confiable para las personas, no solo para el buscador", "creating-helpful-content"),
+    ("cómo pido consentimiento a mis suscriptores en Europa con el RGPD", "eur-lex.europa.eu"),
+    ("el cliente puede retirar su consentimiento cuando quiera", "eur-lex.europa.eu"),
+])
+def test_spanish_question_reaches_the_official_source(question, expected_url):
+    urls = [c["url"] for c in rag._kb_search(question)]
+    assert any(expected_url in u for u in urls), urls
+
+
 def test_off_topic_question_retrieves_nothing():
     assert rag._kb_search("receta de tarta de limón") == []
 
