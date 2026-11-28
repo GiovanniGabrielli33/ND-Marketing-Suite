@@ -117,6 +117,8 @@ def test_context_respects_the_budget():
     ("cómo redactar para la web porque los usuarios no leen sino que escanean", "nngroup.com"),
     ("qué es la tasa de interacción y la tasa de rebote en Google Analytics", "support.google.com/analytics"),
     ("qué principios debe cumplir la publicidad responsable según la cámara de comercio internacional", "iccwbo.org"),
+    ("quién es responsable de una comunicación de marketing hecha con algoritmos o inteligencia artificial", "ICC_2024_MarketingCode_2024"),
+    ("qué pruebas necesito para respaldar una afirmación de mi anuncio", "ICC_2024_MarketingCode_2024"),
 ])
 def test_spanish_question_reaches_the_official_source(question, expected_url):
     urls = [c["url"] for c in rag._kb_search(question)]
