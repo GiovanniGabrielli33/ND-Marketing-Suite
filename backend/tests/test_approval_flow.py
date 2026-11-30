@@ -136,6 +136,19 @@ class TestRules:
         with pytest.raises(ReviewPermissionError):
             _do(other, D.approve, "u-solo")
 
+    def test_individual_mode_no_repeat_after_decision(self):
+        """Once approved/rejected, the same button must not come back (only the way out)."""
+        solo_actor = review.Actor.of("u-solo", *USERS["u-solo"])
+        doc = {"userId": "u-solo", "title": "T", "content": "x"}
+        assert _do(doc, D.approve, "u-solo") == "approved"
+        acts = review.allowed_actions("asset", doc, solo_actor, "u-solo")
+        assert "approve" not in acts and "reopen" in acts
+        with pytest.raises(ValueError):
+            _do(doc, D.approve, "u-solo")
+        assert _do(doc, D.reject, "u-solo", "no calza con la marca") == "rejected"
+        acts = review.allowed_actions("asset", doc, solo_actor, "u-solo")
+        assert "reject" not in acts and "approve" in acts
+
     def test_allowed_actions_per_role(self):
         doc = _doc()
         actor = lambda sub: review.Actor.of(sub, *USERS[sub])  # noqa: E731
