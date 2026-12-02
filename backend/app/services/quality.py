@@ -23,7 +23,13 @@ ANTI_GENERIC_RULES = """WRITING QUALITY — sound like a specialist who knows th
 - Avoid stock filler in any language, for example: "in today's fast-paced world", "en el mundo actual",
   "en la era digital", "hoy en día", "no dudes en", "lleva tu negocio al siguiente nivel", "take it to the next level",
   "unlock the power", "game-changer", "es importante destacar", "cabe destacar", "sin lugar a dudas", "dive into".
-- Vary sentence length. No stacks of adjectives, no rhetorical triplets, no exclamation-mark enthusiasm."""
+- Vary sentence length. No stacks of adjectives, no rhetorical triplets, no exclamation-mark enthusiasm.
+- Sound like a person, not like a model. Do NOT use: the "no es solo X, es Y" / "not just X, but Y" contrast;
+  closers like "en conclusión" / "en resumen" / "in conclusion"; hooks like "¿Sabías que…?" or "Imagina un mundo…";
+  em dashes (—): use a comma, a period or parentheses instead (one at most in the whole text).
+- Prefer plain, concrete verbs and nouns over abstract ones ("potenciar", "optimizar", "soluciones integrales",
+  "sinergia", "holístico", "disruptivo", "leverage", "seamless"). Do not end every paragraph with a punchy one-line moral.
+- Headings must say what the section contains ("Cómo se arma el pedido", not "Introducción" or "Conclusión")."""
 
 # Stock phrases that mark text as machine-written. Deliberately narrow: each entry is
 # something a human copywriter would be embarrassed to ship, not a normal word.
@@ -41,6 +47,11 @@ _GENERIC_PATTERNS = [
     r"sin lugar a dudas",
     r"(?:un )?cambio de juego",
     r"desbloquea (?:el|todo el) (?:poder|potencial)",
+    r"no (?:es|son) (?:solo|solamente|simplemente|s[oó]lo) [^.;:!?]{1,60}?[,;]? (?:sino|es|son)\b",
+    r"\ben (?:conclusi[oó]n|resumen),",
+    r"¿sab[ií]as que\b",
+    r"imagina (?:un|una|que|por un momento)\b",
+    r"\b(?:hol[ií]stic[oa]s?|sinergias?|disruptiv[oa]s?)\b",
     # English
     r"in today'?s (?:fast[- ]paced|digital|competitive|ever[- ]changing|modern) (?:world|landscape|era|age)",
     r"in the (?:ever[- ]evolving|digital) (?:world|landscape|age)",
@@ -51,9 +62,17 @@ _GENERIC_PATTERNS = [
     r"\bdelve\b",
     r"it'?s (?:important|worth) (?:to note|noting|to remember)",
     r"look no further",
+    r"(?:it'?s|this is|that'?s) not (?:just|only|merely) [^.;:!?]{1,60}?,? (?:it'?s|but|this is)\b",
+    r"\bin (?:conclusion|summary),",
+    r"imagine (?:a world|if|a future)\b",
+    r"\b(?:tapestry|seamless(?:ly)?|synerg(?:y|ies)|holistic)\b",
 ]
 _GENERIC_RE = re.compile("|".join(f"(?:{p})" for p in _GENERIC_PATTERNS), re.I)
 _TAG_RE = re.compile(r"<[^>]+>")
+
+# Em dashes are the most recognisable machine tell: a couple are fine, a sprinkling is not.
+EM_DASH_LIMIT = 3
+EM_DASH_LABEL = "raya larga (—) usada repetidamente"
 
 # A rewrite that shrinks the text this much has deleted content instead of rephrasing it.
 MIN_KEPT_RATIO = 0.6
@@ -67,6 +86,8 @@ def find_generic(text: str) -> List[str]:
         phrase = " ".join(m.group(0).split()).lower()
         if phrase not in found:
             found.append(phrase)
+    if plain.count("—") >= EM_DASH_LIMIT:
+        found.append(EM_DASH_LABEL)
     return found
 
 
@@ -75,7 +96,8 @@ def build_specificity_fix_prompt(text: str, found: List[str]) -> str:
         "The text below contains generic filler phrases that make it sound machine-written: "
         f"{'; '.join(found)}.\n"
         "Rewrite ONLY the sentences that contain them: replace each with a concrete statement that uses "
-        "details already present in the text, or delete the sentence if it adds nothing. Invent no facts, "
+        "details already present in the text, or delete the sentence if it adds nothing. For repeated em dashes (—), replace them with "
+        "commas, periods or parentheses and keep at most one. Invent no facts, "
         "numbers or names. Keep everything else, the language, the length and the EXACT same format "
         "(HTML tags, JSON structure or plain text). Output ONLY the corrected text, with no commentary: "
         "do not mention these phrases or this correction.\n\n"

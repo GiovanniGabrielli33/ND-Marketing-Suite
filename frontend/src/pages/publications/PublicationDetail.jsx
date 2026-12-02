@@ -24,8 +24,8 @@ import Modal from '@/components/ui/Modal'
 import { Spinner } from '@/components/ui/Spinner'
 import { ChannelIcon, StatusBadge, CharCounter, inputCls } from './PublicationBits'
 import {
-  CHANNELS, EXPORTS, HISTORY_LABEL, LANGUAGES, SOURCE_LABEL, TONES,
-  formatDateTime, fromLocalInput, filenameFrom, isDocument, toLocalInput,
+  CHANNELS, EXPORTS, HISTORY_LABEL, LANGUAGES, SHARE_TARGETS, SOURCE_LABEL, TONES,
+  formatDateTime, fromLocalInput, filenameFrom, isDocument, shareTarget, toLocalInput,
 } from './publicationUtils'
 import { PREVIEW_CSP_META } from "@/lib/previewCsp";
 
@@ -160,6 +160,20 @@ export default function PublicationDetail() {
       : form.content
     try { await navigator.clipboard.writeText(text); toast.success('Texto copiado') }
     catch { toast.error('No se pudo copiar') }
+  }
+
+  // Assisted publishing: open the network with the post ready. The copy starts inside the click, before the new tab
+  // takes focus (the clipboard needs a focused document).
+  const publishAssisted = () => {
+    const target = shareTarget(pub.channel, form.content)
+    if (!target) return
+    const copied = target.prefill ? null : navigator.clipboard?.writeText(form.content)
+    window.open(target.url, '_blank', 'noopener,noreferrer')
+    if (!target.prefill) {
+      Promise.resolve(copied)
+        .then(() => toast.success('Texto copiado: pégalo en la publicación y presiona publicar'))
+        .catch(() => toast.error('No se pudo copiar: usa el botón Copiar del editor'))
+    }
   }
 
   const history = useMemo(() => [...(pub?.history || [])].reverse(), [pub?.history])
@@ -352,6 +366,22 @@ export default function PublicationDetail() {
                 )}
               </div>
               <p className="text-xs text-gray-400">Hora de tu zona horaria. Recordatorio para publicar a mano (no se publica sola).</p>
+            </Card>
+          )}
+
+          {!published && shareTarget(pub.channel, '') && (
+            <Card icon={ExternalLink} title={`Publicar en ${channel.label}`}>
+              <Button variant="primary" size="sm" className="w-full"
+                disabled={!pub.content || dirty || !approved || overLimit} onClick={publishAssisted}>
+                {SHARE_TARGETS[pub.channel].prefill
+                  ? `Abrir ${channel.label} con el texto`
+                  : `Copiar texto y abrir ${channel.label}`}
+              </Button>
+              <p className="text-xs text-gray-400">
+                {approved
+                  ? 'Solo te queda presionar publicar. Después pega el link más abajo y márcala como publicada.'
+                  : 'Primero aprueba el contenido (arriba).'}
+              </p>
             </Card>
           )}
 

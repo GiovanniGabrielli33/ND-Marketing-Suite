@@ -36,6 +36,35 @@ def test_specific_copy_is_not_flagged(app, text):
     assert find_generic(text) == []
 
 
+@pytest.mark.parametrize("text, expected", [
+    ("No es solo una tienda, es una comunidad.", ["no es solo una tienda, es"]),
+    ("En conclusión, conviene medir.", ["en conclusión,"]),
+    ("¿Sabías que el 80% de tus clientes ya compra por el celular?", ["¿sabías que"]),
+    ("Imagina un mundo sin carritos abandonados.", ["imagina un"]),
+    ("Una estrategia holística con sinergias.", ["holística", "sinergias"]),
+    ("It's not just a tool, it's a movement.", ["it's not just a tool, it's"]),
+    ("Seamless setup. In conclusion, it works.", ["seamless", "in conclusion,"]),
+])
+def test_structural_ai_tells_are_found(app, text, expected):
+    assert find_generic(text) == expected
+
+
+def test_em_dash_is_flagged_only_when_repeated(app):
+    from app.services.quality import EM_DASH_LABEL
+    assert find_generic("Abrimos el sábado — a las 9 — con cupos.") == []
+    assert find_generic("A — b — c — d.") == [EM_DASH_LABEL]
+
+
+@pytest.mark.parametrize("text", [
+    "No es una oferta permanente: dura hasta el domingo.",
+    "No solo vendemos zapatillas; también las limpiamos.",
+    "Al final del taller medimos la conversión semana a semana.",
+    "El resumen del pedido llega por correo.",
+])
+def test_human_constructions_are_not_flagged(app, text):
+    assert find_generic(text) == []
+
+
 def test_repeated_phrase_is_reported_once(app):
     assert find_generic("Hoy en día A. Hoy en día B.") == ["hoy en día"]
 

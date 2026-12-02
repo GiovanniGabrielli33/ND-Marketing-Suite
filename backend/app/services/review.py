@@ -173,6 +173,10 @@ def _check(decision: ReviewDecision, status: str, actor: Actor, owner_id: Option
             raise ReviewPermissionError("Solo puedes revisar tu propio contenido.")
         if decision == ReviewDecision.reopen and status == S.pending.value:
             raise ValueError("El contenido ya está pendiente de revisión.")
+        if decision == ReviewDecision.approve and status == S.approved.value:
+            raise ValueError("El contenido ya está aprobado.")
+        if decision == ReviewDecision.reject and status == S.rejected.value:
+            raise ValueError("El contenido ya está rechazado.")
         allowed = {
             ReviewDecision.submit:          (S.pending, S.changes_requested),
             ReviewDecision.review:          (S.in_review,),

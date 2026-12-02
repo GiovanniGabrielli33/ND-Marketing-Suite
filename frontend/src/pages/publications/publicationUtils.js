@@ -48,6 +48,24 @@ export const EXPORTS = [
 
 export const isDocument = (channel) => CHANNELS[channel]?.kind === 'document'
 
+// ── Assisted publishing: the post leaves the app ready, the person only presses "publish" ──────────
+// No API, no OAuth, no per-post cost. X takes the text in its web intent (https://x.com/intent/tweet?text=...);
+// LinkedIn, Facebook and Instagram have no composer that can be prefilled with plain text, so the text is copied
+// to the clipboard and the network opens in a new tab.
+export const SHARE_TARGETS = {
+  x:         { prefill: true,  url: 'https://x.com/intent/tweet' },
+  linkedin:  { prefill: false, url: 'https://www.linkedin.com/feed/' },
+  facebook:  { prefill: false, url: 'https://www.facebook.com/' },
+  instagram: { prefill: false, url: 'https://www.instagram.com/' },
+}
+
+/** Where to send the person to publish `text` on `channel`; null for channels without an assisted flow (blog, email). */
+export function shareTarget(channel, text) {
+  const t = SHARE_TARGETS[channel]
+  if (!t) return null
+  return { prefill: t.prefill, url: t.prefill ? `${t.url}?text=${encodeURIComponent(text)}` : t.url }
+}
+
 // ── Dates ─────────────────────────────────────────────────────────────────────
 // The API sends/accepts timezone-aware ISO datetimes (stored in UTC).
 export function parseDateTime(value) {
