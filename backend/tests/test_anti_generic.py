@@ -200,3 +200,38 @@ async def test_seo_prompt_keeps_a_single_form_of_address(app):
     from app.services import seo_ai
     from app.services.quality import ADDRESS_RULE
     assert ADDRESS_RULE in seo_ai._prompt("texto " * 40, "Título", "calificar leads", "Español", "article", None)
+
+
+# ── posts: largo razonable y cierre variado ───────────────────────────────────
+
+@pytest.mark.parametrize("text, expected", [
+    ("¿Cómo defines hoy tus filtros? Te leo en los comentarios.", ["te leo en los comentarios"]),
+    ("Cuéntame en los comentarios cómo lo haces.", ["cuéntame en los comentarios"]),
+    ("Let me know in the comments what you think.", ["let me know in the comments"]),
+])
+def test_comment_bait_closers_are_found(app, text, expected):
+    assert find_generic(text) == expected
+
+
+def test_post_prompts_ask_for_a_short_post_and_a_varied_ending(app):
+    from app.services import channel_adapter as ca
+    from app.services.quality import POST_CLOSING_RULE
+    linkedin = ca.POST_SPECS["linkedin"]
+    assert "1400" in linkedin.target and POST_CLOSING_RULE in linkedin.rules
+    assert POST_CLOSING_RULE in ca._post_prompt(linkedin, "TOPIC: x", "Español", "professional", "")
+    assert POST_CLOSING_RULE in ca.POST_SPECS["facebook"].rules and POST_CLOSING_RULE in ca.POST_SPECS["instagram"].rules
+
+
+@pytest.mark.asyncio
+async def test_direct_social_posts_get_length_target_and_closing_rule(app):
+    from app.services import content_agents, gemini_service
+    seen = []
+
+    async def chat(messages, *a, **k):
+        seen.append(messages[-1]["content"])
+        return "Vendimos 40 pares el sábado."
+
+    with patch.object(gemini_service, "_chat_completion", AsyncMock(side_effect=chat)):
+        await content_agents.write_social_posts("TOPIC: zapatillas", ["linkedin"], "Español", "professional")
+    assert "LENGTH TARGET: 900 to 1400 characters" in seen[0]
+    assert "Do not close every post with a question" in seen[0]

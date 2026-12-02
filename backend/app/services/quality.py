@@ -44,6 +44,13 @@ NO_ABSOLUTES_RULE = (
 )
 ANTI_GENERIC_RULES += "\n- " + ADDRESS_RULE + "\n- " + NO_ABSOLUTES_RULE
 
+# Social posts that all end with a question read like a template.
+POST_CLOSING_RULE = (
+    "Do not close every post with a question. Pick the ending that fits: a concrete next step, a plain statement "
+    "of the takeaway, or (only if it is a real question the audience can answer from experience) one question. "
+    "Never use \u00abte leo en los comentarios\u00bb, \u00abcu\u00e9ntame en los comentarios\u00bb or \u00ablet me know in the comments\u00bb."
+)
+
 # Stock phrases that mark text as machine-written. Deliberately narrow: each entry is
 # something a human copywriter would be embarrassed to ship, not a normal word.
 _GENERIC_PATTERNS = [
@@ -60,6 +67,7 @@ _GENERIC_PATTERNS = [
     r"sin lugar a dudas",
     r"(?:un )?cambio de juego",
     r"desbloquea (?:el|todo el) (?:poder|potencial)",
+    r"(?:te leo|cu[eé]ntame|d[eé]jame (?:tu|un) comentario) (?:en los comentarios|abajo)",
     r"no (?:es|son) (?:solo|solamente|simplemente|s[oó]lo) [^.;:!?]{1,60}?[,;]? (?:sino|es|son)\b",
     r"\ben (?:conclusi[oó]n|resumen),",
     r"¿sab[ií]as que\b",
@@ -75,6 +83,7 @@ _GENERIC_PATTERNS = [
     r"\bdelve\b",
     r"it'?s (?:important|worth) (?:to note|noting|to remember)",
     r"look no further",
+    r"let me know in the comments",
     r"(?:it'?s|this is|that'?s) not (?:just|only|merely) [^.;:!?]{1,60}?,? (?:it'?s|but|this is)\b",
     r"\bin (?:conclusion|summary),",
     r"imagine (?:a world|if|a future)\b",

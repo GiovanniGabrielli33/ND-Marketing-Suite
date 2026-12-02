@@ -25,7 +25,7 @@ from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional
 
 from app.services import gemini_service
-from app.services.quality import ANTI_GENERIC_RULES, find_generic
+from app.services.quality import ANTI_GENERIC_RULES, POST_CLOSING_RULE, find_generic
 from app.services.text_utils import strip_active_content, strip_code_fences
 
 # Types rendered as an HTML document (previewable + downloadable as PDF).
@@ -37,6 +37,13 @@ MAX_SOURCE_CHARS = 14_000          # book context sent to the model
 MAX_CHAPTER_EXCERPT = 2_500
 
 SOCIAL_PLATFORMS = ("linkedin", "twitter", "facebook", "instagram")
+# What we ask for per platform; the hard limit (SOCIAL_LIMITS) stays as the safety net.
+SOCIAL_TARGETS = {
+    "linkedin":  "900 to 1400 characters (a post, not an article: at most 3 short ideas)",
+    "twitter":   "at most 250 characters",
+    "facebook":  "400 to 1000 characters",
+    "instagram": "600 to 1500 characters",
+}
 
 LANG_CODES = {"es": "Español", "en": "English", "pt": "Português", "fr": "Français", "de": "Deutsch", "it": "Italiano"}
 
@@ -344,7 +351,8 @@ async def write_social_posts(
 OUTPUT LANGUAGE: {language}
 TONE: {gemini_service.STYLE_PROMPTS.get(tone, tone)}
 PLATFORM RULES: max {meta['chars']} characters. {meta['note']}
-Start with a hook in the first line, deliver one concrete insight, end with a call to action.
+LENGTH TARGET: {SOCIAL_TARGETS.get(platform, "under the limit")}.
+Start with a hook in the first line and deliver one concrete insight. {POST_CLOSING_RULE}
 
 {ANTI_GENERIC_RULES}
 

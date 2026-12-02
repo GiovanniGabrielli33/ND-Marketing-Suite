@@ -21,7 +21,7 @@ from dataclasses import dataclass
 from typing import Any, Dict, List, Optional
 
 from app.services import content_agents, gemini_service
-from app.services.quality import ANTI_GENERIC_RULES
+from app.services.quality import ANTI_GENERIC_RULES, POST_CLOSING_RULE
 from app.services.text_utils import strip_code_fences
 
 logger = logging.getLogger(__name__)
@@ -40,12 +40,12 @@ class PostSpec:
 
 POST_SPECS: Dict[str, PostSpec] = {
     "linkedin": PostSpec(
-        name="LinkedIn", limit=3000, target="1200 to 2000 characters",
+        name="LinkedIn", limit=3000, target="900 to 1400 characters (a post, not an article: at most 3 short ideas)",
         rules=[
             "The first two lines are the hook: they are all readers see before 'see more'.",
             "Short paragraphs of 1–2 sentences separated by a blank line; a short list is fine.",
             "Deliver one concrete insight or framework from the source, written for B2B decision-makers.",
-            "Close with a question or a clear call to action.",
+            POST_CLOSING_RULE,
             "End with 3 to 5 relevant hashtags on the last line.",
         ],
     ),
@@ -60,7 +60,7 @@ POST_SPECS: Dict[str, PostSpec] = {
         name="Facebook", limit=63206, target="400 to 1000 characters",
         rules=[
             "Conversational and close, but still professional.",
-            "Invite comments or shares with a direct question at the end.",
+            POST_CLOSING_RULE,
             "At most 3 hashtags.",
         ],
     ),
@@ -70,6 +70,7 @@ POST_SPECS: Dict[str, PostSpec] = {
             "The first 125 characters must work alone as a hook (Instagram cuts the caption there).",
             "Short lines with line breaks; emojis allowed but sparingly.",
             "Call to action that does not rely on a clickable link (e.g. 'link in bio', 'save this post').",
+            POST_CLOSING_RULE,
             "End with 5 to 10 relevant hashtags.",
         ],
     ),

@@ -43,6 +43,7 @@ from app.services.segments import segment_brief
 from app.services.domain_guard import CHAT_SCOPE_RULES
 from app.services.quality import (
     ANTI_GENERIC_RULES,
+    POST_CLOSING_RULE,
     build_specificity_fix_prompt,
     find_generic,
     is_better_rewrite,
@@ -509,6 +510,7 @@ Book/Content: {book_title}
 Summary: {content_summary}
 Tone: {tone}
 Platform rules: Max {meta['chars']} characters. {meta['note']}
+{POST_CLOSING_RULE}
 
 {ANTI_GENERIC_RULES}
 
