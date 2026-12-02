@@ -43,11 +43,12 @@ from app.services.segments import segment_brief
 from app.services.domain_guard import CHAT_SCOPE_RULES
 from app.services.quality import (
     ANTI_GENERIC_RULES,
+    POST_CLOSING_RULE,
     build_specificity_fix_prompt,
     find_generic,
     is_better_rewrite,
 )
-from app.services.text_utils import is_placeholder_title, strip_active_content, strip_code_fences
+from app.services.text_utils import is_placeholder_title, plain_chat_text, strip_active_content, strip_code_fences
 from app.services.brand_service import (
     build_brand_instructions,
     build_fix_prompt,
@@ -113,7 +114,7 @@ _RETRY_BACKOFF_SECONDS = (3, 10, 20)
 
 # ── Writing style prompts ─────────────────────────────────────────────────────
 STYLE_PROMPTS = {
-    "professional":    "Use a formal, authoritative, and polished tone.",
+    "professional":    "Use a professional, authoritative and polished tone: clear and direct, never stiff or bureaucratic.",
     "conversational":  "Use a friendly, approachable, and natural tone.",
     "academic":        "Use rigorous academic language with citations where appropriate.",
     "creative":        "Use vivid, engaging, and imaginative language.",
@@ -509,6 +510,7 @@ Book/Content: {book_title}
 Summary: {content_summary}
 Tone: {tone}
 Platform rules: Max {meta['chars']} characters. {meta['note']}
+{POST_CLOSING_RULE}
 
 {ANTI_GENERIC_RULES}
 
@@ -925,6 +927,10 @@ TITLE: {title}"""
 # ─────────────────────────────────────────────────────────────────────────────
 # AI Marketing Chat
 # ─────────────────────────────────────────────────────────────────────────────
+CHAT_FORMAT_RULES = """FORMAT — your answer appears as plain text in a chat bubble, not as a rendered page:
+- No markdown: no #, **, tables or code blocks.
+- Short paragraphs separated by a blank line (2 to 4 in total); for a list, one item per line starting with "- "."""
+
 SYSTEM_PROMPT = """You are an expert AI Marketing Strategist for NoonDalton AI Marketing Suite.
 Your role is to help marketing managers and content creators with:
 - Content strategy and planning
@@ -936,7 +942,7 @@ Your role is to help marketing managers and content creators with:
 Be concise, actionable, and data-driven in your responses.
 When referencing specific content or proposals from the context provided, use them to give personalised advice.
 
-""" + CHAT_SCOPE_RULES + "\n\n" + ANTI_GENERIC_RULES
+""" + CHAT_SCOPE_RULES + "\n\n" + ANTI_GENERIC_RULES + "\n\n" + CHAT_FORMAT_RULES
 
 
 async def chat_response(
@@ -957,4 +963,4 @@ async def chat_response(
     messages.extend({"role": msg["role"], "content": msg["content"]} for msg in history)
     messages.append({"role": "user", "content": message})
 
-    return await _chat_completion(messages, model_name)
+    return plain_chat_text(await _chat_completion(messages, model_name))

@@ -63,3 +63,26 @@ def strip_active_content(html_text: str) -> str:
     out = _DANGEROUS_OPEN_RE.sub("", out)
     out = _ON_ATTR_RE.sub("", out)
     return _JS_URL_RE.sub(r'\1="#"', out)
+
+
+_MD_FENCE_RE = re.compile(r"^```[^\n]*\n?|\n?```$", re.M)
+_MD_HEADING_RE = re.compile(r"^[ \t]{0,3}#{1,6}[ \t]+", re.M)
+_MD_BULLET_RE = re.compile(r"^([ \t]*)[*\u2022][ \t]+", re.M)
+_MD_BOLD_RE = re.compile(r"(\*\*|__)(?=\S)(.+?)(?<=\S)\1")
+_MD_ITALIC_RE = re.compile(r"(?<![\w*])\*(?=[^\s*])([^*\n]+?)(?<=[^\s*])\*(?![\w*])")
+_MD_LINK_RE = re.compile(r"\[([^\]\n]+)\]\((https?://[^)\s]+)\)")
+_BLANKS_RE = re.compile(r"\n{3,}")
+
+
+def plain_chat_text(text: Optional[str]) -> str:
+    """The chat bubble shows plain text, so markdown the model still emits would appear as symbols:
+    drop headings/bold/italics/fences, turn "* item" into "- item" and "[t](u)" into "t (u)"."""
+    t = (text or "").replace("\r\n", "\n")
+    t = _MD_FENCE_RE.sub("", t)
+    t = _MD_HEADING_RE.sub("", t)
+    t = _MD_BULLET_RE.sub(r"\1- ", t)
+    t = _MD_BOLD_RE.sub(r"\2", t)
+    t = _MD_ITALIC_RE.sub(r"\1", t)
+    t = _MD_LINK_RE.sub(r"\1 (\2)", t)
+    t = t.replace("`", "")
+    return _BLANKS_RE.sub("\n\n", t).strip()

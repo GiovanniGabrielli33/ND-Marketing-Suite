@@ -15,6 +15,7 @@ import logging
 from typing import Any, Dict, List, Optional
 
 from app.services import gemini_service, seo
+from app.services.quality import ADDRESS_RULE
 
 logger = logging.getLogger(__name__)
 
@@ -43,6 +44,7 @@ Rules:
 - metaTitle: {seo.TITLE_GOOD[0]}–{seo.TITLE_GOOD[1]} characters, the focus keyword near the start.
 - metaDescription: {seo.META_GOOD[0]}–{seo.META_GOOD[1]} characters, with the focus keyword, a concrete
   benefit and an invitation to read. No invented figures, no clickbait.
+- {ADDRESS_RULE}
 - slug: lowercase words joined by hyphens, max 6 words.
 {f"- Fix this in your previous answer: {fix}" if fix else ""}
 Current title: {title or "(none)"}

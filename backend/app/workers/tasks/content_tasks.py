@@ -24,7 +24,7 @@ from app.services.segments import segment_key, segment_label
 from app.services.text_utils import strip_lang_suffix as _strip_lang_suffix
 
 STYLE_PROMPTS = {
-    "professional":   "Use a formal, authoritative, and polished tone.",
+    "professional":   "Use a professional, authoritative and polished tone: clear and direct, never stiff or bureaucratic.",
     "conversational": "Use a friendly, approachable, and natural tone.",
     "academic":       "Use rigorous academic language with citations.",
     "creative":       "Use vivid, engaging, and imaginative language.",

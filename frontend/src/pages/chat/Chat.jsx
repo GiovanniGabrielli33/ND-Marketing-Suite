@@ -29,7 +29,7 @@ function MessageBubble({ message }) {
       }`}>
         {isUser ? <User size={16} /> : <Bot size={16} />}
       </div>
-      <div className={`max-w-[75%] rounded-2xl px-4 py-3 text-sm leading-relaxed ${
+      <div className={`max-w-[75%] rounded-2xl px-4 py-3 text-sm leading-relaxed whitespace-pre-wrap break-words ${
         isUser
           ? "bg-primary-600 text-white rounded-tr-sm"
           : "bg-white border border-gray-100 text-gray-800 shadow-sm rounded-tl-sm"

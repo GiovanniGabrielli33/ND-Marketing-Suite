@@ -31,6 +31,26 @@ ANTI_GENERIC_RULES = """WRITING QUALITY — sound like a specialist who knows th
   "sinergia", "holístico", "disruptivo", "leverage", "seamless"). Do not end every paragraph with a punchy one-line moral.
 - Headings must say what the section contains ("Cómo se arma el pedido", not "Introducción" or "Conclusión")."""
 
+# One form of address from the first line to the last. Exposed on its own so prompts that do not carry the
+# full rules (SEO metadata) can include it.
+ADDRESS_RULE = (
+    "Address the reader with ONE form from the first line to the last. In Spanish use \u00abt\u00fa\u00bb and never mix it with "
+    "\u00abusted\u00bb (no \u00abSu equipo\u00bb next to \u00abtu equipo\u00bb, no \u00abLea\u00bb in the same text as \u00abescribe\u00bb), unless the "
+    "brand guidelines or the source clearly set \u00abusted\u00bb. In any language keep one consistent register."
+)
+NO_ABSOLUTES_RULE = (
+    "Do not state absolutes the source does not back (never, always, guaranteed, \u00abjam\u00e1s\u00bb, \u00absiempre\u00bb, "
+    "\u00abgarantizado\u00bb, \u00absin excepci\u00f3n\u00bb): say what the source supports or what usually happens."
+)
+ANTI_GENERIC_RULES += "\n- " + ADDRESS_RULE + "\n- " + NO_ABSOLUTES_RULE
+
+# Social posts that all end with a question read like a template.
+POST_CLOSING_RULE = (
+    "Do not close every post with a question. Pick the ending that fits: a concrete next step, a plain statement "
+    "of the takeaway, or (only if it is a real question the audience can answer from experience) one question. "
+    "Never use \u00abte leo en los comentarios\u00bb, \u00abcu\u00e9ntame en los comentarios\u00bb or \u00ablet me know in the comments\u00bb."
+)
+
 # Stock phrases that mark text as machine-written. Deliberately narrow: each entry is
 # something a human copywriter would be embarrassed to ship, not a normal word.
 _GENERIC_PATTERNS = [
@@ -47,6 +67,7 @@ _GENERIC_PATTERNS = [
     r"sin lugar a dudas",
     r"(?:un )?cambio de juego",
     r"desbloquea (?:el|todo el) (?:poder|potencial)",
+    r"(?:te leo|cu[eé]ntame|d[eé]jame (?:tu|un) comentario) (?:en los comentarios|abajo)",
     r"no (?:es|son) (?:solo|solamente|simplemente|s[oó]lo) [^.;:!?]{1,60}?[,;]? (?:sino|es|son)\b",
     r"\ben (?:conclusi[oó]n|resumen),",
     r"¿sab[ií]as que\b",
@@ -62,6 +83,7 @@ _GENERIC_PATTERNS = [
     r"\bdelve\b",
     r"it'?s (?:important|worth) (?:to note|noting|to remember)",
     r"look no further",
+    r"let me know in the comments",
     r"(?:it'?s|this is|that'?s) not (?:just|only|merely) [^.;:!?]{1,60}?,? (?:it'?s|but|this is)\b",
     r"\bin (?:conclusion|summary),",
     r"imagine (?:a world|if|a future)\b",
