@@ -153,7 +153,7 @@ async def load_corpus(user_id: str) -> List[Chunk]:
 
 
 # ── Knowledge base (shared, static) ──────────────────────────────────────────
-_HEADING_RE = re.compile(r"^(#{1,6})\s+(.*\S)\s*$")
+_HEADING_RE = re.compile(r"^(#{1,6})[ \t]+(\S.*)$")
 
 
 def kb_chunks_of(doc: knowledge.Doc) -> List[Chunk]:
@@ -166,7 +166,7 @@ def kb_chunks_of(doc: knowledge.Doc) -> List[Chunk]:
         if h:
             level = len(h.group(1))
             path = {lv: t for lv, t in path.items() if lv < level}
-            path[level] = h.group(2)
+            path[level] = h.group(2).rstrip()
             sections.append((" › ".join(path[lv] for lv in sorted(path) if lv >= 2), []))
         elif line.strip():
             if not sections:

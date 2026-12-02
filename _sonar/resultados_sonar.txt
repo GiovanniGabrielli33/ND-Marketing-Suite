@@ -1,16 +1,16 @@
-﻿SonarQube Community - nd-marketing-backend - 2026-11-18 01:30 
-ncloc = 9029
-coverage = 91.3
-line_coverage = 92.8
-branch_coverage = 85.1
+﻿SonarQube Community - nd-marketing-backend - 2026-12-02 02:25 
+ncloc = 9837
+coverage = 92.0
+line_coverage = 93.5
+branch_coverage = 86.1
 sqale_index = 0
 sqale_debt_ratio = 0.0
 code_smells = 0
 bugs = 0
 vulnerabilities = 0
 security_hotspots = 0
-complexity = 2260
-cognitive_complexity = 1990
+complexity = 2438
+cognitive_complexity = 2156
 duplicated_lines_density = 0.0
 software_quality_maintainability_remediation_effort = 0
 software_quality_maintainability_debt_ratio = 0.0

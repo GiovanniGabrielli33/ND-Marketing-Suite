@@ -173,7 +173,7 @@ async def require_in_scope(*parts: Any) -> None:
     text = text[:MAX_SUBJECT_CHARS]
     if not text.strip():
         return
-    key = hashlib.sha1(text.lower().encode("utf-8")).hexdigest()
+    key = hashlib.sha256(text.lower().encode("utf-8")).hexdigest()
     now = time.monotonic()
     hit = _cache.get(key)
     if hit and now - hit[0] < _CACHE_TTL_SECONDS:

@@ -65,7 +65,7 @@ def strip_active_content(html_text: str) -> str:
     return _JS_URL_RE.sub(r'\1="#"', out)
 
 
-_MD_FENCE_RE = re.compile(r"^```[^\n]*\n?|\n?```$", re.M)
+_MD_FENCE_RE = re.compile(r"(?:^```[^\n]*\n?)|(?:\n?```$)", re.M)
 _MD_HEADING_RE = re.compile(r"^[ \t]{0,3}#{1,6}[ \t]+", re.M)
 _MD_BULLET_RE = re.compile(r"^([ \t]*)[*\u2022][ \t]+", re.M)
 _MD_BOLD_RE = re.compile(r"(\*\*|__)(?=\S)(.+?)(?<=\S)\1")
