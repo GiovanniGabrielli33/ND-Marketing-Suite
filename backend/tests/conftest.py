@@ -152,5 +152,12 @@ def _rag_off(request, monkeypatch):
     if not request.module.__name__.rpartition(".")[2].startswith("test_rag"):
         monkeypatch.setattr(rag, "retrieve_for_chat", AsyncMock(return_value=[]))
         monkeypatch.setattr(rag, "retrieve_knowledge", AsyncMock(return_value=[]))
+    # The question is never embedded for real in tests (it would call the Gemini API when a key is configured);
+    # test_embeddings.py and test_rag_semantic.py set their own fakes.
+    if not request.module.__name__.rpartition(".")[2].startswith("test_embeddings"):
+        from app.services import embeddings
+        monkeypatch.setattr(embeddings, "embed_query", AsyncMock(return_value=None))
+    rag._kb_keys.cache_clear()
+    rag._semantic_index.cache_clear()
     yield
     rag._CORPUS_CACHE.clear()

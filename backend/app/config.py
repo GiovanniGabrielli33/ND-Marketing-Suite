@@ -117,6 +117,10 @@ class Settings(BaseSettings):
     embedding_dimensions: int = 768
     embedding_base_url: str = "https://generativelanguage.googleapis.com/v1beta"
     embedding_timeout_seconds: float = 4.0
+    # Cosine floor for a chunk to enter through the semantic door. Calibrated on 28-nov-2026 with
+    # scripts/probe_kb_search.py: in-domain questions (ES and EN) peak at 0.63-0.75, off-topic ones at 0.49-0.53.
+    # Re-run the probe after changing the embedding model or the knowledge base substantially.
+    embedding_min_similarity: float = 0.58
 
     # ── NVIDIA NIM (Nemotron) — fallback LLM provider ───────────────────────────
     nvidia_api_key: str = ""
