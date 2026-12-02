@@ -69,3 +69,12 @@ def test_no_catastrophic_backtracking(fn, text):
     start = time.perf_counter()
     fn(text)
     assert time.perf_counter() - start < 0.5
+
+
+def test_plain_chat_text_drops_markdown_but_keeps_the_content():
+    from app.services.text_utils import plain_chat_text as p
+    assert p("### Dónde\n\n* **Antes:** *esto* y [guía](https://a.cl/x).\n`code`\n\n\n\nFin") == \
+        "Dónde\n\n- Antes: esto y guía (https://a.cl/x).\ncode\n\nFin"
+    assert p("```python\nprint(1)\n```") == "print(1)"
+    assert p(None) == "" and p("Texto 2 * 3 = 6 sin cambios") == "Texto 2 * 3 = 6 sin cambios"
+    assert p("- ya es lista\n- sigue igual") == "- ya es lista\n- sigue igual"

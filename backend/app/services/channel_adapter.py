@@ -21,6 +21,7 @@ from dataclasses import dataclass
 from typing import Any, Dict, List, Optional
 
 from app.services import content_agents, gemini_service
+from app.services.quality import ANTI_GENERIC_RULES
 from app.services.text_utils import strip_code_fences
 
 logger = logging.getLogger(__name__)
@@ -163,20 +164,22 @@ LENGTH: {spec.target} (hard limit {spec.limit} characters).
 RULES:
 {rules}
 - Stay faithful to the source; do not invent figures, clients, quotes or results.
-- Output ONLY the post text: no title, no labels, no quotes around it, no markdown, no commentary."""
+- Output ONLY the post text: no title, no labels, no quotes around it, no markdown, no commentary.
+
+{ANTI_GENERIC_RULES}"""
 
 
 async def _write_post(channel: str, source: str, language: str, tone: str, instructions: str) -> Dict[str, Any]:
     spec = POST_SPECS[channel]
     messages = [{"role": "user", "content": _post_prompt(spec, source, language, tone, instructions)}]
-    text = _clean_post(await gemini_service._chat_completion(messages))
+    text = _clean_post(await gemini_service.remove_generic(await gemini_service._chat_completion(messages)))
     if len(text) > spec.limit:
         messages += [
             {"role": "assistant", "content": text},
             {"role": "user", "content": f"That has {len(text)} characters; the limit is {spec.limit}. "
                                         f"Rewrite it in {spec.target}. Output only the post."},
         ]
-        text = _clean_post(await gemini_service._chat_completion(messages))
+        text = _clean_post(await gemini_service.remove_generic(await gemini_service._chat_completion(messages)))
     text = trim_to(text, spec.limit)
     if not text:
         raise ValueError("El modelo no devolvió texto para la publicación.")

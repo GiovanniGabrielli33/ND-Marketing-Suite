@@ -150,3 +150,53 @@ async def test_chapter_and_social_prompts_carry_the_rules_and_get_the_filler_pas
     with patch.object(content_agents.gemini_service, "_chat_completion", chat):
         await content_agents.write_social_posts("TOPIC: x", ["linkedin"], "Español")
     assert "WRITING QUALITY" in chat.await_args.args[0][0]["content"]
+
+
+# ── trato único, absolutos, formato del chat y posts de Publicaciones ─────────
+
+def test_rules_carry_single_address_and_no_unbacked_absolutes(app):
+    from app.services.quality import ADDRESS_RULE, NO_ABSOLUTES_RULE
+    assert ADDRESS_RULE in ANTI_GENERIC_RULES and NO_ABSOLUTES_RULE in ANTI_GENERIC_RULES
+    assert "ONE form" in ADDRESS_RULE and "«tú»" in ADDRESS_RULE
+
+
+def test_professional_tone_is_no_longer_asked_to_be_formal(app):
+    from app.services import gemini_service as g
+    assert "formal" not in g.STYLE_PROMPTS["professional"].lower()
+
+
+def test_chat_prompt_asks_for_plain_text(app):
+    from app.services import gemini_service as g
+    assert g.CHAT_FORMAT_RULES in g.SYSTEM_PROMPT and "No markdown" in g.SYSTEM_PROMPT
+
+
+@pytest.mark.asyncio
+async def test_chat_reply_is_returned_without_markdown(app):
+    from app.services import gemini_service as g
+    raw = "### Título\n\n* **Primero:** el aviso\n* Segundo"
+    with patch.object(g, "_chat_completion", AsyncMock(return_value=raw)):
+        reply = await g.chat_response("¿cómo aviso que es publicidad?", [])
+    assert reply == "Título\n\n- Primero: el aviso\n- Segundo"
+
+
+@pytest.mark.asyncio
+async def test_publication_posts_get_the_writing_rules_and_the_filler_pass(app):
+    from app.services import channel_adapter as ca
+    from app.services import gemini_service as g
+    seen = []
+
+    async def chat(messages, *a, **k):
+        seen.append(messages[-1]["content"])
+        return "Hoy en día todos venden online." if len(seen) == 1 else "Vendimos 40 pares el sábado."
+
+    with patch.object(g, "_chat_completion", AsyncMock(side_effect=chat)):
+        post = await ca._write_post("linkedin", "TOPIC: zapatillas", "Español", "professional", "")
+    assert "WRITING QUALITY" in seen[0] and "ONE form" in seen[0]          # the rules reached the prompt
+    assert post["content"] == "Vendimos 40 pares el sábado." and len(seen) == 2   # filler found → one rewrite
+
+
+@pytest.mark.asyncio
+async def test_seo_prompt_keeps_a_single_form_of_address(app):
+    from app.services import seo_ai
+    from app.services.quality import ADDRESS_RULE
+    assert ADDRESS_RULE in seo_ai._prompt("texto " * 40, "Título", "calificar leads", "Español", "article", None)
