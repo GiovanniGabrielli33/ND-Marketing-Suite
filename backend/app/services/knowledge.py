@@ -37,7 +37,7 @@ KB_DIR = Path(__file__).resolve().parent.parent / "knowledge"
 REQUIRED_FIELDS = ("title", "source", "url", "license", "kind", "lang", "retrieved")
 KINDS = frozenset({"verbatim", "paraphrase"})
 LANGS = frozenset({"en", "es"})
-_FRONT_RE = re.compile(r"\A---\s*\n(.*?)\n---\s*\n?(.*)\Z", re.S)
+_FRONT_RE = re.compile(r"\A---[ \t]*\n(.*?)\n---[ \t]*\n?(.*)\Z", re.S)
 
 
 @dataclass(frozen=True)
